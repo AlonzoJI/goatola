@@ -21,7 +21,7 @@ app: project
 	@identity=$$(scripts/signing.sh) && xcodebuild -quiet \
 		-project Goatola.xcodeproj -scheme Goatola -configuration Debug \
 		-destination "platform=macOS,arch=arm64" -derivedDataPath "$(BUILD)/DerivedData" \
-		CODE_SIGN_IDENTITY="$$identity" build
+		CODE_SIGN_IDENTITY="$$identity" CODE_SIGN_STYLE=Manual build
 
 test: $(PACKAGES)
 
