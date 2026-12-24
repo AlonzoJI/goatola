@@ -4,9 +4,9 @@ BUILD := $(abspath $(BUILD_DIR))
 APP := $(BUILD)/DerivedData/Build/Products/Debug/Goatola.app
 PACKAGES := $(patsubst %/Package.swift,%,$(wildcard Packages/*/Package.swift Tools/*/Package.swift))
 
-.PHONY: check run app project test signing $(PACKAGES)
+.PHONY: check run app app-test project test signing $(PACKAGES)
 
-check: app test
+check: app app-test test
 	@if [ -f mcp/check.sh ]; then sh mcp/check.sh; fi
 	@echo "make check passed"
 
@@ -22,6 +22,13 @@ app: project
 		-project Goatola.xcodeproj -scheme Goatola -configuration Debug \
 		-destination "platform=macOS,arch=arm64" -derivedDataPath "$(BUILD)/DerivedData" \
 		CODE_SIGN_IDENTITY="$$identity" CODE_SIGN_STYLE=Manual build
+
+app-test: project
+	@echo "Testing App/Shared"
+	@identity=$$(scripts/signing.sh) && xcodebuild -quiet \
+		-project Goatola.xcodeproj -scheme Goatola -configuration Debug \
+		-destination "platform=macOS,arch=arm64" -derivedDataPath "$(BUILD)/DerivedData" \
+		CODE_SIGN_IDENTITY="$$identity" CODE_SIGN_STYLE=Manual test
 
 test: $(PACKAGES)
 

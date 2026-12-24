@@ -1,0 +1,90 @@
+import Foundation
+import GoatolaKit
+import GoatolaNotes
+import Observation
+
+enum Appearance: String, CaseIterable {
+    case system, light, dark
+
+    var name: String {
+        switch self {
+        case .system: "Match this Mac"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+}
+
+extension ModelProvider {
+    var displayName: String {
+        switch self {
+        case .openAI: "OpenAI"
+        case .claude: "Claude"
+        case .gemini: "Gemini"
+        case .compatible: "Another model"
+        }
+    }
+}
+
+/// Choices that are not secret. Keys go to the Keychain through `Services.keys`.
+@MainActor @Observable
+final class AppSettings {
+    var provider: ModelProvider { didSet { defaults.set(provider.rawValue, forKey: "provider") } }
+    /// The chosen model for each provider, by its raw value.
+    private var models: [String: String] { didSet { defaults.set(models, forKey: "models") } }
+    var compatibleAddress: String { didSet { defaults.set(compatibleAddress, forKey: "compatibleAddress") } }
+    var appearance: Appearance { didSet { defaults.set(appearance.rawValue, forKey: "appearance") } }
+
+    var obsidianFolder: URL? {
+        didSet { defaults.set(obsidianFolder?.path(percentEncoded: false), forKey: "obsidianFolder") }
+    }
+    var savesEveryMeeting: Bool { didSet { defaults.set(savesEveryMeeting, forKey: "savesEveryMeeting") } }
+    var includesTranscript: Bool { didSet { defaults.set(includesTranscript, forKey: "includesTranscript") } }
+
+    var showsAllDay: Bool { didSet { defaults.set(showsAllDay, forKey: "showsAllDay") } }
+    var showsDeclined: Bool { didSet { defaults.set(showsDeclined, forKey: "showsDeclined") } }
+    var showsWithoutGuests: Bool { didSet { defaults.set(showsWithoutGuests, forKey: "showsWithoutGuests") } }
+
+    var hasFinishedSetup: Bool { didSet { defaults.set(hasFinishedSetup, forKey: "hasFinishedSetup") } }
+
+    private let defaults: UserDefaults
+
+    init(_ defaults: UserDefaults) {
+        self.defaults = defaults
+        provider = defaults.string(forKey: "provider").flatMap(ModelProvider.init) ?? NoteWriters.defaultProvider
+        models = defaults.dictionary(forKey: "models") as? [String: String] ?? [:]
+        compatibleAddress = defaults.string(forKey: "compatibleAddress") ?? ""
+        appearance = defaults.string(forKey: "appearance").flatMap(Appearance.init) ?? .system
+        obsidianFolder = defaults.string(forKey: "obsidianFolder").map { URL(filePath: $0, directoryHint: .isDirectory) }
+        savesEveryMeeting = defaults.bool(forKey: "savesEveryMeeting")
+        includesTranscript = defaults.bool(forKey: "includesTranscript")
+        showsAllDay = defaults.bool(forKey: "showsAllDay")
+        showsDeclined = defaults.bool(forKey: "showsDeclined")
+        showsWithoutGuests = defaults.bool(forKey: "showsWithoutGuests")
+        hasFinishedSetup = defaults.bool(forKey: "hasFinishedSetup")
+    }
+
+    /// Empty until one is chosen, except for the default provider.
+    func model(for provider: ModelProvider) -> String {
+        models[provider.rawValue] ?? (provider == NoteWriters.defaultProvider ? NoteWriters.defaultModel : "")
+    }
+
+    func setModel(_ model: String, for provider: ModelProvider) {
+        let model = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        models[provider.rawValue] = model.isEmpty ? nil : model
+    }
+
+    /// Nil until the address is one Goatola can call.
+    var compatibleURL: URL? {
+        guard let url = URL(string: compatibleAddress.trimmingCharacters(in: .whitespacesAndNewlines)),
+            ["http", "https"].contains(url.scheme?.lowercased()), url.host()?.isEmpty == false
+        else { return nil }
+        return url
+    }
+
+    func eventFilter(watching calendars: [WatchedCalendar]) -> EventFilter {
+        EventFilter(
+            calendarIDs: Set(calendars.map(\.id)), includeAllDay: showsAllDay, includeDeclined: showsDeclined,
+            includeWithoutGuests: showsWithoutGuests)
+    }
+}

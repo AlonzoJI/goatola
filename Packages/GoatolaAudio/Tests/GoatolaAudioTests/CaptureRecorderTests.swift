@@ -189,6 +189,18 @@ import Testing
         try await recorder.stop()
     }
 
+    @Test func theMicTestNeedsPermissionAndSomeSound() async throws {
+        #expect(try await !recorder.testMic())
+        async let heard = recorder.testMic()
+        #expect(await eventually { devices.opened(.mic).count == 2 })
+        devices.opened(.mic).last?.deliver(
+            AudioChunk(samples: tone(0.01, rate: 48_000), sampleRate: 48_000, hostTime: 1_000))
+        #expect(try await heard)
+        #expect(devices.opened(.mic).allSatisfy { $0.isClosed })
+        devices.denyMic()
+        await #expect(throws: RecorderFailure.code(.micDenied)) { try await recorder.testMic() }
+    }
+
     @Test func theSetupTestTellsExactSilenceFromSound() async throws {
         #expect(try await !recorder.testSystemAudio())
         devices.setTestSound(AudioChunk(samples: .init(repeating: 0, count: 480), sampleRate: 48_000, hostTime: 1_000))

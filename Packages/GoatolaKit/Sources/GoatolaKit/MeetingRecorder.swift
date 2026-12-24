@@ -26,6 +26,9 @@ public protocol MeetingRecorder: Sendable {
     /// The `localizedDescription` of an error it throws can be shown on screen as it is.
     func prepareSpeechModel() -> AsyncThrowingStream<Double, any Error>
 
+    /// Asks for the mic if needed, then returns true when it hears anything at all. Throws `micDenied`.
+    func testMic() async throws -> Bool
+
     /// Plays a sound and returns true when the system track hears it.
     func testSystemAudio() async throws -> Bool
 

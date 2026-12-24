@@ -18,10 +18,22 @@ public struct TwoToneHeadline: View {
     public var body: some View {
         BalancedLines(isOn: isBalanced) {
             TwoTone.text(fact, detail)
+                .textRenderer(WholeLetters(room: style.size / 2))
                 .textStyle(style)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The tight line height ends above the bottom of letters such as g, and SwiftUI cuts off what is outside.
+private struct WholeLetters: TextRenderer {
+    let room: CGFloat
+
+    var displayPadding: EdgeInsets { EdgeInsets(top: room, leading: room, bottom: room, trailing: room) }
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        for line in layout { context.draw(line) }
     }
 }
 

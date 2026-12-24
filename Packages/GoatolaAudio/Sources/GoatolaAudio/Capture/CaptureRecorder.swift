@@ -123,6 +123,19 @@ public actor CaptureRecorder: MeetingRecorder {
         (try? await devices.prepare(.mic)) != nil
     }
 
+    /// A working mic always hears some noise, so exact silence means macOS or the mic itself is muting it.
+    public func testMic() async throws -> Bool {
+        guard case .idle = state else { throw RecorderFailure.alreadyRecording }
+        state = .busy
+        defer { state = .idle }
+        try await devices.prepare(.mic)
+        let loudest = LoudestLevel()
+        let device = try devices.open(.mic) { loudest.add($0.rms) }
+        defer { device.close() }
+        for _ in 0..<16 where loudest.value == 0 { try await Task.sleep(for: timing.poll) }
+        return loudest.value > 0
+    }
+
     public func testSystemAudio() async throws -> Bool {
         try await measureTestSound() > 0
     }

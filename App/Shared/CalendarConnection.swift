@@ -3,15 +3,17 @@ import GoatolaCalendar
 import GoatolaKit
 import Observation
 
-/// Where the Google Calendar connection stands, for Settings.
+/// Where the Google Calendar connection stands, for Settings and calendar setup.
 @MainActor @Observable
 final class CalendarConnection {
     enum Work: Equatable { case saving, connecting, disconnecting }
 
     private(set) var access: CalendarAccess?
-    private(set) var calendars: [String] = []
+    private(set) var calendars: [WatchedCalendar] = []
     private(set) var problem: String?
     private(set) var work: Work?
+
+    @ObservationIgnored var onChange: () -> Void = {}
 
     private let signIn: GoogleSignIn
     private let reader: any CalendarReader
@@ -67,13 +69,13 @@ final class CalendarConnection {
 
     private func update() async throws {
         calendars = []
-        access = try await signIn.access()
+        access = await reader.access()
         guard access == .allowed else { return }
         do {
-            calendars = try await reader.calendars().map(\.name)
+            calendars = try await reader.calendars()
         } catch {
             // Reading is what shows that Google ended the sign-in.
-            access = try await signIn.access()
+            access = await reader.access()
             throw error
         }
     }
@@ -82,7 +84,10 @@ final class CalendarConnection {
     private func run(_ kind: Work, _ action: () async throws -> Void) async -> Bool {
         guard work == nil else { return false }
         work = kind
-        defer { work = nil }
+        defer {
+            work = nil
+            onChange()
+        }
         return await attempt(action)
     }
 

@@ -3,7 +3,7 @@ import GoatolaLook
 import SwiftUI
 
 /// Connects Google Calendar. The client ID and secret go to the Keychain and are never shown again.
-struct CalendarSettings: View {
+struct GoogleCalendarPanel: View {
     let connection: CalendarConnection
 
     @State private var clientID = ""
@@ -13,17 +13,14 @@ struct CalendarSettings: View {
     private var needsClient: Bool { connection.access == .notSetUp || isChanging }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            TwoToneHeadline("Google Calendar", detail: "Goatola only reads it. It never changes an event.", isBalanced: true)
+        VStack(alignment: .leading, spacing: 20) {
             if needsClient { form } else { status }
             if let problem = connection.problem {
                 Text(problem).textStyle(.body).foregroundStyle(.look(.ink))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(56)
-        .frame(width: 640, alignment: .leading)
-        .background(.look(.ground))
+        .frame(maxWidth: .infinity, alignment: .leading)
         .task { await connection.refresh() }
     }
 
@@ -104,15 +101,10 @@ struct CalendarSettings: View {
         switch connection.access {
         case .signedOut: return "Your client is saved. Sign in to Google to finish."
         case .expired: return "Google ended the sign-in. Connect again to keep seeing your meetings."
-        case .allowed:
-            return connection.calendars.isEmpty
-                ? "Connected." : "Connected. Goatola can read \(connection.calendars.formatted(Self.list))."
+        case .allowed: return "Connected."
         case .notSetUp, nil: return ""
         }
     }
-
-    /// Joins names without a comma before "and".
-    private static let list = ListFormatStyle<StringStyle, [String]>.list(type: .and).locale(Locale(identifier: "en_GB"))
 
     private func save() {
         guard !clientID.isEmpty, !secret.isEmpty else { return }

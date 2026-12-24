@@ -31,6 +31,8 @@ public actor FakeMeetingRecorder: MeetingRecorder {
         }
     }
 
+    public func testMic() async throws -> Bool { true }
+
     public func testSystemAudio() async throws -> Bool { hearsSystemAudio }
 
     public func start(_ request: RecordingRequest) async throws -> AsyncStream<RecorderEvent> {
