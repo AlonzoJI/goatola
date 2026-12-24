@@ -1,0 +1,26 @@
+{
+ "models": [
+  {
+   "name": "models/gemini-3.8-flash",
+   "displayName": "Gemini 3.8 Flash",
+   "supportedGenerationMethods": [
+    "generateContent",
+    "countTokens"
+   ]
+  },
+  {
+   "name": "models/gemini-embedding-2",
+   "displayName": "Embedding",
+   "supportedGenerationMethods": [
+    "embedContent"
+   ]
+  },
+  {
+   "name": "models/gemini-3.8-flash-tts",
+   "displayName": "TTS",
+   "supportedGenerationMethods": [
+    "generateContent"
+   ]
+  }
+ ]
+}

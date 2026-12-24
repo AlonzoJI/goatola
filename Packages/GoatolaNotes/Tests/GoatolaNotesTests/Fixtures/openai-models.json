@@ -1,0 +1,36 @@
+{
+ "object": "list",
+ "data": [
+  {
+   "id": "gpt-6-luna",
+   "object": "model",
+   "created": 10,
+   "owned_by": "openai"
+  },
+  {
+   "id": "gpt-6.2-sol",
+   "object": "model",
+   "created": 20,
+   "owned_by": "openai"
+  },
+  {
+   "id": "gpt-6.2-sol-2026-11-03",
+   "object": "model",
+   "created": 15,
+   "owned_by": "openai"
+  },
+  {
+   "id": "text-embedding-3-large",
+   "object": "model",
+   "created": 30,
+   "owned_by": "openai"
+  },
+  {
+   "id": "gpt-realtime-3",
+   "object": "model",
+   "created": 31,
+   "owned_by": "openai"
+  }
+ ],
+ "has_more": false
+}

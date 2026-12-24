@@ -1,0 +1,178 @@
+{
+ "summary": "Strong structure, but the metrics came late.",
+ "blocks": [
+  {
+   "author": "user",
+   "kind": "line",
+   "text": "good intro, under 2 min",
+   "line": 1,
+   "extends": null,
+   "segments": [],
+   "screens": [],
+   "owner": null
+  },
+  {
+   "author": "ai",
+   "kind": "line",
+   "text": "Tied past work to why product, then stopped cleanly.",
+   "line": null,
+   "extends": 1,
+   "segments": [
+    4,
+    5,
+    6
+   ],
+   "screens": [],
+   "owner": null
+  },
+  {
+   "author": "user",
+   "kind": "line",
+   "text": "picked a meal planning app",
+   "line": 2,
+   "extends": null,
+   "segments": [],
+   "screens": [],
+   "owner": null
+  },
+  {
+   "author": "user",
+   "kind": "line",
+   "text": "3 segments, went with busy parents",
+   "line": 3,
+   "extends": null,
+   "segments": [],
+   "screens": [],
+   "owner": null
+  },
+  {
+   "author": "ai",
+   "kind": "line",
+   "text": "The other two were students and people with dietary limits.",
+   "line": null,
+   "extends": 3,
+   "segments": [
+    17
+   ],
+   "screens": [],
+   "owner": null
+  },
+  {
+   "author": "user",
+   "kind": "line",
+   "text": "Asked about the goal late",
+   "line": 4,
+   "extends": null,
+   "segments": [],
+   "screens": [],
+   "owner": null
+  },
+  {
+   "author": "ai",
+   "kind": "line",
+   "text": "The goal question came after two features were already pitched.",
+   "line": null,
+   "extends": 4,
+   "segments": [
+    29,
+    33,
+    37
+   ],
+   "screens": [],
+   "owner": null
+  },
+  {
+   "author": "user",
+   "kind": "heading",
+   "text": "pricing",
+   "line": 5,
+   "extends": null,
+   "segments": [],
+   "screens": [],
+   "owner": null
+  },
+  {
+   "author": "user",
+   "kind": "line",
+   "text": "no number, ask again",
+   "line": 6,
+   "extends": null,
+   "segments": [],
+   "screens": [],
+   "owner": null
+  },
+  {
+   "author": "ai",
+   "kind": "line",
+   "text": "Suggested a monthly price but wanted to test options first.",
+   "line": null,
+   "extends": 6,
+   "segments": [
+    90,
+    91
+   ],
+   "screens": [
+    3
+   ],
+   "owner": null
+  },
+  {
+   "author": "user",
+   "kind": "line",
+   "text": "free tier idea was good",
+   "line": 7,
+   "extends": null,
+   "segments": [],
+   "screens": [],
+   "owner": null
+  },
+  {
+   "author": "ai",
+   "kind": "line",
+   "text": "Parents could plan one week without paying.",
+   "line": null,
+   "extends": 7,
+   "segments": [
+    82
+   ],
+   "screens": [
+    3
+   ],
+   "owner": null
+  },
+  {
+   "author": "ai",
+   "kind": "heading",
+   "text": "For next time",
+   "line": null,
+   "extends": null,
+   "segments": [],
+   "screens": [],
+   "owner": null
+  },
+  {
+   "author": "ai",
+   "kind": "next_step",
+   "text": "Ask for the goal before naming a feature",
+   "line": null,
+   "extends": null,
+   "segments": [
+    101
+   ],
+   "screens": [],
+   "owner": null
+  },
+  {
+   "author": "ai",
+   "kind": "next_step",
+   "text": "Give one price and a reason for it",
+   "line": null,
+   "extends": null,
+   "segments": [
+    103
+   ],
+   "screens": [],
+   "owner": null
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+{
+ "id": "chatcmpl-1",
+ "object": "chat.completion",
+ "model": "local",
+ "choices": [
+  {
+   "index": 0,
+   "message": {
+    "role": "assistant",
+    "content": "<think>The {typed} lines first.</think>\n```json\nREPLY\n```"
+   },
+   "finish_reason": "stop"
+  }
+ ]
+}

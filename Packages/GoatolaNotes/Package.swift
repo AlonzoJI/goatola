@@ -8,6 +8,7 @@ let package = Package(
     dependencies: [.package(path: "../GoatolaKit")],
     targets: [
         .target(name: "GoatolaNotes", dependencies: ["GoatolaKit"]),
-        .testTarget(name: "GoatolaNotesTests", dependencies: ["GoatolaNotes"]),
+        .testTarget(
+            name: "GoatolaNotesTests", dependencies: ["GoatolaNotes"], resources: [.copy("Fixtures")]),
     ]
 )
