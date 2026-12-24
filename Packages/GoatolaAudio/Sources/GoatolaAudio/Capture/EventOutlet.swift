@@ -42,6 +42,15 @@ final class EventOutlet: Sendable {
         continuation.yield(.error(code, source: source))
     }
 
+    func reportHeard(_ segment: HeardSegment) {
+        continuation.yield(.segment(segment))
+    }
+
+    /// Live transcription is not possible. The recording itself goes on.
+    func reportNoTranscript() {
+        continuation.yield(.error(.modelUnavailable))
+    }
+
     func finish() {
         continuation.finish()
     }

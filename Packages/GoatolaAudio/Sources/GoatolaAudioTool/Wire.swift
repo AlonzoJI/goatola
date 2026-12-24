@@ -17,9 +17,12 @@ enum Reply: Encodable {
     case status(recording: Bool, paused: Bool, ms: Int?, folder: String?)
     case started(folder: String)
     case stopped(ms: Int, folder: String)
+    case transcribed(seconds: Double, cpuSeconds: Double, peakMB: Int)
     case failed(String)
 
-    private enum CodingKeys: String, CodingKey { case type, recording, paused, ms, folder, message }
+    private enum CodingKeys: String, CodingKey {
+        case type, recording, paused, ms, folder, message, seconds, cpuSeconds, peakMB
+    }
 
     func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
@@ -37,6 +40,11 @@ enum Reply: Encodable {
             try container.encode("stopped", forKey: .type)
             try container.encode(ms, forKey: .ms)
             try container.encode(folder, forKey: .folder)
+        case .transcribed(let seconds, let cpuSeconds, let peakMB):
+            try container.encode("transcribed", forKey: .type)
+            try container.encode(seconds, forKey: .seconds)
+            try container.encode(cpuSeconds, forKey: .cpuSeconds)
+            try container.encode(peakMB, forKey: .peakMB)
         case .failed(let message):
             try container.encode("failed", forKey: .type)
             try container.encode(message, forKey: .message)

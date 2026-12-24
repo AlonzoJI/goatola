@@ -6,7 +6,7 @@ import Foundation
 /// length when they close, so this one writes the header by hand.
 final class CafWriter {
     static let sampleRate = 48_000.0
-    private static let headerSize = 68
+    static let headerSize = 68
     private static let dataSizeOffset = 56
 
     private var descriptor: Int32
