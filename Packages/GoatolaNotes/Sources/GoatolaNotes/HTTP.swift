@@ -42,7 +42,7 @@ extension HTTPTransport {
         } catch let error as URLError {
             switch error.code {
             case .cancelled: throw CancellationError()
-            case .timedOut: throw NoteWriterError.server(status: 408)
+            case .timedOut: throw NoteWriterError.timedOut
             default: throw NoteWriterError.offline
             }
         }

@@ -170,6 +170,12 @@ import Testing
         }
     }
 
+    @Test func slowReplyIsTimedOut() async throws {
+        await #expect(throws: NoteWriterError.timedOut) {
+            try await writer(.openAI, FakeAPI([.failure(.timedOut)])).write(request(), model: "m")
+        }
+    }
+
     @Test func cancellingIsNotAnError() async throws {
         await #expect(throws: CancellationError.self) {
             try await writer(.openAI, FakeAPI([.failure(.cancelled)])).write(request(), model: "m")

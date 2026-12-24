@@ -4,6 +4,7 @@ public struct MeetingFilter: Sendable, Hashable {
     public var folderID: String?
     public var templateID: String?
     public var dates: Range<Date>?
+    /// Set this for lists on screen. Each row carries its segments, so loading every meeting is slow.
     public var limit: Int?
 
     public init(folderID: String? = nil, templateID: String? = nil, dates: Range<Date>? = nil, limit: Int? = nil) {
@@ -132,6 +133,7 @@ public protocol MeetingStore: Sendable {
     func lastChoice(seriesID: String) async throws -> LastChoice?
 
     // Search and upkeep
+    /// May return only the best hits for each meeting. The SQLite store returns up to 20.
     func search(_ text: String, folderID: String?, dates: Range<Date>?) async throws -> [SearchHit]
     /// Call at launch. Marks meetings left in `recording` as `interrupted` and returns them.
     func markInterrupted() async throws -> [Meeting]

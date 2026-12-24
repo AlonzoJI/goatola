@@ -20,6 +20,7 @@ public enum RecorderFailure: Error, Sendable, Hashable {
     case code(RecorderErrorCode)
 }
 
+/// Paused time is not counted in any `startMs`, `endMs` or the length `stop()` returns.
 public protocol MeetingRecorder: Sendable {
     /// Downloads the speech model once. Yields progress from 0 to 1.
     func prepareSpeechModel() -> AsyncThrowingStream<Double, any Error>

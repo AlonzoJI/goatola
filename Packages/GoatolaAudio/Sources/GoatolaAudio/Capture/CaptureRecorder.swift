@@ -199,7 +199,7 @@ public actor CaptureRecorder: MeetingRecorder {
     }
 
     private static func code(for error: POSIXErrorCode) -> RecorderErrorCode {
-        error == .ENOSPC || error == .EDQUOT ? .diskFull : .trackLost
+        error == .ENOSPC || error == .EDQUOT ? .diskFull : .saveFailed
     }
 }
 

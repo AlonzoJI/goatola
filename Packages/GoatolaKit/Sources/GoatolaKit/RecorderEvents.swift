@@ -7,6 +7,8 @@ public enum RecorderErrorCode: String, Codable, Sendable, CaseIterable {
     /// One track failed and is being retried. The next level event for that track means it came back.
     case trackLost = "track_lost"
     case diskFull = "disk_full"
+    /// A piece of audio could not be saved, for a reason other than a full disk.
+    case saveFailed = "save_failed"
     case modelUnavailable = "model_unavailable"
 }
 

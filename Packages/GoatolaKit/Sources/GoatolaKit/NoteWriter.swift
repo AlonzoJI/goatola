@@ -33,6 +33,8 @@ public enum NoteWriterError: Error, Sendable, Hashable {
     case noCredit
     case rateLimited
     case offline
+    /// The model took too long to answer.
+    case timedOut
     /// The reply broke a rule twice. The reason must not contain any note or transcript text.
     case badReply(reason: String)
     case server(status: Int)
