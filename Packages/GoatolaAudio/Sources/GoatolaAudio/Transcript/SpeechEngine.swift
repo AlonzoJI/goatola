@@ -6,6 +6,7 @@ enum Speech {
     static let block = 4_096
 
     static func ms(_ sample: Int) -> Int { sample * 1_000 / sampleRate }
+    static func seconds(_ sample: Int) -> Double { Double(sample) / Double(sampleRate) }
     static func samples(_ seconds: Double) -> Int { Int(seconds * Double(sampleRate)) }
 
     static func rms(_ samples: some Collection<Float>) -> Double {

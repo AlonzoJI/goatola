@@ -13,6 +13,16 @@ struct SpeechFinder {
         /// Speech that is still going on.
         case growing(Utterance)
         case ended(Utterance)
+        /// Speech that went on too long for the model. The next utterance starts `lead` samples before the split,
+        /// so both hear the words around it.
+        case split(Utterance, Split)
+    }
+
+    struct Split: Equatable {
+        /// Place in the track.
+        var place: Int
+        /// False when nobody paused, so the place says nothing about where a word ends.
+        var isPause: Bool
     }
 
     /// Below this a block counts as silence without asking the model.
@@ -22,9 +32,11 @@ struct SpeechFinder {
     /// Quiet blocks that end an utterance. Three make about 0.8 seconds.
     private static let pause = 3
     /// Blocks kept from before the first loud one, because a word can start softly.
-    private static let lead = 2
+    private static let softStart = 2
     /// 14.3 seconds. The model takes at most 15.
     static let longest = 56 * Speech.block
+    /// 3 seconds. Without enough sound around it, the model mishears a word.
+    static let lead = 12 * Speech.block
 
     private let makeDetector: () -> any VoiceDetector
     private var detector: (any VoiceDetector)?
@@ -67,7 +79,7 @@ struct SpeechFinder {
                 quietBlocks = 0
                 return .growing(Utterance(start: heldStart, samples: held))
             }
-            let extra = held.count - Self.lead * Speech.block
+            let extra = held.count - Self.softStart * Speech.block
             if extra > 0 {
                 held.removeFirst(extra)
                 heldStart += extra
@@ -77,14 +89,15 @@ struct SpeechFinder {
         quietBlocks = voice >= Self.goesOn ? 0 : quietBlocks + 1
         if quietBlocks == Self.pause {
             // The quiet end may hold the soft start of the next word.
-            return .ended(end(keeping: Self.lead * Speech.block))
+            return .ended(end(keeping: Self.softStart * Speech.block))
         }
         if held.count >= Self.longest {
-            let cut = Self.quietestPlace(in: held)
-            let utterance = Utterance(start: heldStart, samples: Array(held[..<cut]))
-            held.removeFirst(cut)
-            heldStart += cut
-            return .ended(utterance)
+            let pause = Self.longestPause(in: held)
+            let utterance = Utterance(start: heldStart, samples: held)
+            let place = pause ?? held.count - Self.lead
+            held.removeFirst(place - Self.lead)
+            heldStart += place - Self.lead
+            return .split(utterance, Split(place: utterance.start + place, isPause: pause != nil))
         }
         return .growing(Utterance(start: heldStart, samples: held))
     }
@@ -109,15 +122,24 @@ struct SpeechFinder {
         return voice
     }
 
-    /// Someone who talks for 14 seconds without a pause is cut where the sound is weakest, which is between words.
-    static func quietestPlace(in samples: [Float]) -> Int {
-        let width = Speech.samples(0.08)
-        let step = width / 4
-        var best = (place: samples.count, energy: Double.infinity)
-        for start in stride(from: samples.count - Speech.samples(6), to: samples.count - Speech.samples(1), by: step) {
-            let energy = Speech.rms(samples[start..<(start + width)])
-            if energy < best.energy { best = (start + width / 2, energy) }
+    /// The middle of the longest pause, or nil when there is none.
+    ///
+    /// The sound also stops for about a tenth of a second inside words, such as before the t in "captain", so a
+    /// short gap is not a pause. The start is left out, because the utterance before it can cover that part.
+    static func longestPause(in samples: [Float]) -> Int? {
+        let width = Speech.samples(0.02)
+        let levels = stride(from: 0, to: samples.count - width + 1, by: width).map {
+            Speech.rms(samples[$0..<($0 + width)])
         }
-        return best.place
+        guard !levels.isEmpty else { return nil }
+        let quiet = 0.1 * levels.sorted()[levels.count * 9 / 10]
+        var longest = 0..<0
+        var start = 2 * lead / width
+        for index in start..<max(start, levels.count) {
+            if levels[index] > quiet { start = index + 1 }
+            if index + 1 - start > longest.count { longest = start..<(index + 1) }
+        }
+        guard longest.count * width >= Speech.samples(0.3) else { return nil }
+        return (longest.lowerBound + longest.upperBound) / 2 * width
     }
 }

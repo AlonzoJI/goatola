@@ -21,6 +21,8 @@ struct Transcriber {
         /// Length of the speech at the last draft.
         var drafted = 0
         var showsDraft = false
+        /// Set after a split, until the speech ends.
+        var seam: Seam?
     }
 
     private let reader: RecordingReader
@@ -89,12 +91,21 @@ struct Transcriber {
                 let length = utterance.samples.count
                 guard drafts, length - lanes[lane].drafted >= Self.draftEvery else { continue }
                 lanes[lane].drafted = length
-                guard let draft = try await segment(utterance, lanes[lane].source, isFinal: false) else { continue }
+                let words = try await words(in: utterance, lane: lane)
+                guard let draft = segment(words, of: utterance, lanes[lane].source, isFinal: false) else { continue }
                 lanes[lane].showsDraft = true
                 send(draft)
-            case .ended(let utterance):
+            case .ended(let utterance), .split(let utterance, _):
                 lanes[lane].drafted = 0
-                if let final = try await segment(utterance, lanes[lane].source, isFinal: true) {
+                var words = try await words(in: utterance, lane: lane)
+                // Words that only the utterance before it heard are still words.
+                if words.isEmpty, let seam = lanes[lane].seam { words = seam.after }
+                lanes[lane].seam = nil
+                if case .split(_, let split) = one {
+                    (words, lanes[lane].seam) = Seam.split(
+                        words, near: Speech.seconds(split.place), reach: split.isPause ? 0.5 : 1)
+                }
+                if let final = segment(words, of: utterance, lanes[lane].source, isFinal: true) {
                     send(final)
                 } else if lanes[lane].showsDraft {
                     // It was not speech after all. An empty draft takes the old one off the screen.
@@ -107,15 +118,23 @@ struct Transcriber {
         }
     }
 
-    /// Nil when the model hears no words.
+    /// The words that were not written yet, timed from the start of the track.
+    private func words(in utterance: Utterance, lane: Int) async throws -> [HeardWord] {
+        let offset = Speech.seconds(utterance.start)
+        let words = try await engine.words(in: utterance.samples).map {
+            HeardWord(text: $0.text, start: $0.start + offset, end: $0.end + offset)
+        }
+        return lanes[lane].seam?.rest(of: words) ?? words
+    }
+
+    /// Nil when there are no words.
     private func segment(
-        _ utterance: Utterance, _ source: AudioSource, isFinal: Bool
-    ) async throws -> HeardSegment? {
-        let words = try await engine.words(in: utterance.samples)
+        _ words: [HeardWord], of utterance: Utterance, _ source: AudioSource, isFinal: Bool
+    ) -> HeardSegment? {
         guard let first = words.first, let last = words.last else { return nil }
         let count = utterance.samples.count
-        let start = min(max(0, Speech.samples(first.start)), count - 1)
-        let end = min(max(start + 1, Speech.samples(last.end)), count)
+        let start = min(max(0, Speech.samples(first.start) - utterance.start), count - 1)
+        let end = min(max(start + 1, Speech.samples(last.end) - utterance.start), count)
         return HeardSegment(
             source: source, startMs: Speech.ms(utterance.start + start), endMs: Speech.ms(utterance.start + end),
             text: words.map(\.text).joined(separator: " "), isFinal: isFinal,

@@ -60,6 +60,35 @@ struct SpokenTests {
         #expect(words(try await transcript(meeting), .mic) == Self.mine)
     }
 
+    /// Nobody stops for breath here. Cut without any overlap, "captain an army" came out as "captainan" and "army".
+    private static let breathless = [
+        "I know Laura will email our lawyer in Rome or captain our marina manager may arrive in "
+            + "early January or her mother may remember all nine layers or reactor you will wear your "
+            + "yellow woolen mitten or we are willing to allow new members or backpack no one we know "
+            + "ever owned a new lemon farm or a warm rainy morning ruined our lawn or napkin an army of "
+            + "worms and vermin ran along our wall or I know Laura will email our lawyer in Rome or "
+            + "teapot",
+        "a warm rainy morning ruined our lawn or popcorn you will wear your yellow woolen mitten "
+            + "or I know Laura will email our lawyer in Rome or hiccup no one we know ever owned a new "
+            + "lemon farm or her mother may remember all nine layers or outpost an army of worms and "
+            + "vermin ran along our wall or we are willing to allow new members or captain our marina "
+            + "manager may arrive in early January or a warm rainy morning ruined our lawn or reactor",
+        "we are willing to allow new members or hiccup you will wear your yellow woolen mitten or "
+            + "her mother may remember all nine layers or outpost our marina manager may arrive in "
+            + "early January or I know Laura will email our lawyer in Rome or captain an army of worms "
+            + "and vermin ran along our wall or a warm rainy morning ruined our lawn or reactor no one "
+            + "we know ever owned a new lemon farm or we are willing to allow new members or backpack",
+    ]
+
+    @Test(arguments: breathless) func longSpeechKeepsTheWordsWhereItIsSplit(text: String) async throws {
+        var meeting = SpokenMeeting(seconds: 26)
+        try meeting.say(text, .mic, at: 1)
+        let heard = try await transcript(meeting)
+        #expect(heard.count > 1)
+        let changes = words(heard, .mic).difference(from: plainWords(text))
+        #expect(changes.isEmpty, "\(changes.map { "\($0)" }) in \(heard.map(\.text))")
+    }
+
     @Test func aQuietRoomIsNeverSentToTheModel() async throws {
         #expect(try await transcript(SpokenMeeting(seconds: 60)).isEmpty)
     }

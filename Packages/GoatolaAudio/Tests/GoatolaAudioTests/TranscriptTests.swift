@@ -52,7 +52,12 @@ final class FakeSpeech: SpeechEngine {
             found += try await finder.add(Array(samples[start..<min(start + 3_001, samples.count)]))
         }
         found += try await finder.finish()
-        return found.compactMap { if case .ended(let utterance) = $0 { utterance } else { nil } }
+        return found.compactMap {
+            switch $0 {
+            case .growing: nil
+            case .ended(let utterance), .split(let utterance, _): utterance
+            }
+        }
     }
 
     @Test func silenceIsLeftOutAndSpeechKeepsItsPlace() async throws {
@@ -69,20 +74,134 @@ final class FakeSpeech: SpeechEngine {
         }
     }
 
-    @Test func longSpeechIsCutWithoutLosingOrRepeatingASample() async throws {
-        // Every sample has its own value, so a lost or repeated one shows.
+    @Test func longSpeechOverlapsWhereItIsSplitAndLosesNoSample() async throws {
+        // Every sample has its own value, so a lost or moved one shows.
         let samples = (0..<960_000).map { Float($0 % 2 == 0 ? 1 : -1) * (0.1 + Float($0) / 2_000_000) }
         let found = try await find(samples)
         #expect(found.count > 4)
         #expect(found.allSatisfy { $0.samples.count <= SpeechFinder.longest })
-        #expect(found.flatMap(\.samples).prefix(samples.count).elementsEqual(samples))
-        for (one, next) in zip(found, found.dropFirst()) { #expect(one.start + one.samples.count == next.start) }
+        for one in found {
+            let place = one.start..<min(one.start + one.samples.count, samples.count)
+            #expect(one.samples.prefix(place.count).elementsEqual(samples[place]))
+        }
+        for (one, next) in zip(found, found.dropFirst()) {
+            #expect(one.start + one.samples.count - 2 * SpeechFinder.lead == next.start)
+        }
+        #expect(found.last.map { $0.start + $0.samples.count >= samples.count } == true)
     }
 
-    @Test func aCutFallsBetweenWords() {
+    @Test func longSpeechIsSplitAtAPause() async throws {
+        var samples = tone(20, rate: 16_000)
+        for index in 160_000..<166_400 { samples[index] = 0 }
+        let found = try await find(samples)
+        #expect(found.count == 2)
+        #expect(found[0].samples.count == SpeechFinder.longest)
+        #expect((160_000..<166_400).contains(found[1].start + SpeechFinder.lead))
+    }
+
+    @Test func aGapInsideAWordIsNotAPause() {
         var samples = tone(14, rate: 16_000)
-        for index in 160_000..<163_000 { samples[index] = 0 }
-        #expect((160_000..<163_000).contains(SpeechFinder.quietestPlace(in: samples)))
+        // As long as the silence before the t in "captain".
+        for index in 160_000..<162_000 { samples[index] = 0 }
+        #expect(SpeechFinder.longestPause(in: samples) == nil)
+        for index in 180_000..<185_600 { samples[index] = 0 }
+        #expect(SpeechFinder.longestPause(in: samples).map { (180_000..<185_600).contains($0) } == true)
+    }
+}
+
+/// Hears the word that was said at each place. A word cut by an edge comes out wrong, and the timing of the others
+/// moves a little from one hearing to the next.
+private final class ScriptedSpeech: SpeechEngine {
+    /// 0.3 seconds each, one after the other without a gap.
+    static let word = 4_800
+    private let script: [String]
+    private let asked = Mutex(0)
+
+    init(_ script: [String]) { self.script = script }
+
+    /// Each sample tells its own place, so the engine knows what it is given.
+    var recording: [Float] { (0..<(script.count * Self.word * 3)).map { 0.1 + Float($0) / 6_000_000 } }
+    /// What saving the file does to that place, in samples.
+    private static let blur = 100
+
+    private struct Detector: VoiceDetector {
+        func voice(in block: [Float]) -> Float { Speech.rms(block) > 0.05 ? 1 : 0 }
+    }
+    func makeVoiceDetector() -> any VoiceDetector { Detector() }
+    func makeEchoCanceller() throws -> any EchoCanceller { throw CocoaError(.featureUnsupported) }
+    func words(in samples: [Float]) -> [HeardWord] {
+        let turn = asked.withLock { asked in
+            asked += 1
+            return asked
+        }
+        let shift = [0.09, -0.08, 0.05][turn % 3]
+        // Not the very first sample, because the edge of the file is smoothed.
+        let first = Int((samples[1_000] - 0.1) * 2_000_000) - 1_000
+        guard let last = samples.lastIndex(where: { $0 > 0.05 }), last > 2 * Self.blur else { return [] }
+        let end = first + last + 1
+        return script.indices.compactMap { index in
+            let place = (index * Self.word)..<((index + 1) * Self.word)
+            guard place.overlaps((first + Self.blur)..<(end - Self.blur)) else { return nil }
+            let isWhole = place.lowerBound >= first - Self.blur && place.upperBound <= end + Self.blur
+            let start = Double(place.lowerBound - first) / 16_000 + shift
+            return HeardWord(text: isWhole ? script[index] : "wrong", start: start, end: start + 0.3)
+        }
+    }
+}
+
+@Suite struct SplitTests {
+    private func heard(_ script: [String], quiet: Range<Int> = 0..<0) async throws -> [HeardSegment] {
+        let speech = ScriptedSpeech(script)
+        let folder = temporaryFolder()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let writer = try CafWriter(url: RecordingFiles.url(for: .mic, in: folder))
+        var recording = speech.recording
+        for index in quiet { for third in 0..<3 { recording[index * 3 + third] = 0 } }
+        try writer.append(recording)
+        try writer.append([Float](repeating: 0, count: 96_000))
+        try writer.close()
+        var heard: [HeardSegment] = []
+        var transcriber = Transcriber(reader: try RecordingReader(folder: folder), engine: speech) { heard.append($0) }
+        try await transcriber.run()
+        return heard
+    }
+
+    @Test func everyWordIsWrittenOnce() async throws {
+        for count in stride(from: 60, through: 200, by: 7) {
+            let script = (0..<count).map { "word\($0)" }
+            let found = try await heard(script)
+            #expect(found.count > 1)
+            #expect(found.flatMap { $0.text.split(separator: " ").map(String.init) } == script)
+        }
+    }
+
+    @Test func repeatedWordsAreKept() async throws {
+        let script = (0..<150).map { ["very", "very", "very", "good", "no", "no"][$0 % 6] }
+        #expect(try await heard(script).flatMap { $0.text.split(separator: " ").map(String.init) } == script)
+    }
+
+    @Test func aHesitationInsideAWordDoesNotRepeatIt() async throws {
+        // Quiet for 0.4 seconds, from inside one word until inside the next.
+        let script = (0..<60).map { "word\($0)" }
+        let quiet = (34 * ScriptedSpeech.word + 1_600)..<(34 * ScriptedSpeech.word + 8_000)
+        let found = try await heard(script, quiet: quiet)
+        #expect(found.count == 2)
+        #expect(found.flatMap { $0.text.split(separator: " ").map(String.init) } == script)
+    }
+
+    @Test func theSeamFollowsTheWordsWhenTheTimesMove() {
+        func words(_ text: String, from start: Double) -> [HeardWord] {
+            text.split(separator: " ").enumerated().map {
+                HeardWord(text: String($1), start: start + Double($0) * 0.3, end: start + Double($0) * 0.3 + 0.3)
+            }
+        }
+        let (written, seam) = Seam.split(words("the new plan needs a much larger team", from: 10), near: 11.2, reach: 0.4)
+        #expect(written.map(\.text) == ["the", "new", "plan", "needs"])
+        for shift in [-0.4, -0.2, 0, 0.2, 0.4] {
+            let next = words("new plan, Needs a much larger team and time", from: 10.3 + shift)
+            #expect(seam.rest(of: next).map(\.text) == ["a", "much", "larger", "team", "and", "time"])
+        }
     }
 }
 
