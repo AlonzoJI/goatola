@@ -4,13 +4,15 @@ import Synchronization
 
 /// Records the mic and the system audio to two files that always share one clock.
 ///
-/// Pausing cuts the paused time out, so a timestamp is a place in the files. Speech is not handled yet:
-/// `prepareSpeechModel` and `finishTranscript` fail with `model_unavailable` and no segments are sent.
+/// Pausing cuts the paused time out, so a timestamp is a place in the files. The transcript is written from those
+/// files while they grow. Without a speech model the recording goes on, `model_unavailable` is sent once and
+/// `finishTranscript` can be called later.
 public actor CaptureRecorder: MeetingRecorder {
     private struct Recording {
         var clock: ClockBox
         var tracks: [Track]
         var outlet: EventOutlet
+        var transcript: LiveTranscript?
         var tasks: [Task<Void, Never>]
         var activity: any NSObjectProtocol
     }
@@ -25,22 +27,30 @@ public actor CaptureRecorder: MeetingRecorder {
     private let devices: any AudioDevices
     private let timing: CaptureTiming
     private let onAudio: (@Sendable (RecordedAudio) -> Void)?
+    private let loadEngine: SpeechLoader?
     private var state = State.idle
 
     /// - Parameter onAudio: Receives every saved piece in order for each track. It is called on the track's
     ///   queue, so hand the audio off and return.
     public init(onAudio: (@Sendable (RecordedAudio) -> Void)? = nil) {
-        self.init(devices: MacAudioDevices(), timing: CaptureTiming(), onAudio: onAudio)
+        self.init(
+            devices: MacAudioDevices(), timing: CaptureTiming(), onAudio: onAudio,
+            loadEngine: { try await SpeechModels.shared.engine() })
     }
 
+    /// Records without a transcript.
     package init(devices: any AudioDevices) {
         self.init(devices: devices, timing: CaptureTiming())
     }
 
-    init(devices: any AudioDevices, timing: CaptureTiming, onAudio: (@Sendable (RecordedAudio) -> Void)? = nil) {
+    init(
+        devices: any AudioDevices, timing: CaptureTiming, onAudio: (@Sendable (RecordedAudio) -> Void)? = nil,
+        loadEngine: SpeechLoader? = nil
+    ) {
         self.devices = devices
         self.timing = timing
         self.onAudio = onAudio
+        self.loadEngine = loadEngine
     }
 
     /// Recorded time so far, without pauses. Nil when nothing is recording.
@@ -97,7 +107,12 @@ public actor CaptureRecorder: MeetingRecorder {
                 recording.outlet.reportWriteError(Self.code(for: error), source: track.source)
             }
         }
-        recording.outlet.finish()
+        if let transcript = recording.transcript {
+            // Closes the stream itself, after the last words.
+            transcript.end(at: length)
+        } else {
+            recording.outlet.finish()
+        }
         ProcessInfo.processInfo.endActivity(recording.activity)
         state = .idle
         return Int((length * 1_000).rounded())
@@ -130,12 +145,16 @@ public actor CaptureRecorder: MeetingRecorder {
         return loudest.value
     }
 
+    /// Fails with a `SpeechModelError`, whose description can be shown as it is.
     public nonisolated func prepareSpeechModel() -> AsyncThrowingStream<Double, any Error> {
-        AsyncThrowingStream { $0.finish(throwing: RecorderFailure.code(.modelUnavailable)) }
+        SpeechModels.shared.prepare()
     }
 
     public nonisolated func finishTranscript(in folder: URL) -> AsyncThrowingStream<RecorderEvent, any Error> {
-        AsyncThrowingStream { $0.finish(throwing: RecorderFailure.code(.modelUnavailable)) }
+        transcribe(folder) { [loadEngine] in
+            guard let loadEngine else { throw RecorderFailure.code(.modelUnavailable) }
+            return try await loadEngine()
+        }
     }
 
     private func begin(_ request: RecordingRequest, _ outlet: EventOutlet) throws -> Recording {
@@ -168,7 +187,13 @@ public actor CaptureRecorder: MeetingRecorder {
         // Stops macOS from slowing the app down or putting the Mac to sleep in the middle of a meeting.
         let activity = ProcessInfo.processInfo.beginActivity(
             options: .userInitiated, reason: "Recording a meeting")
-        return Recording(clock: clock, tracks: tracks, outlet: outlet, tasks: tasks, activity: activity)
+        let transcript = loadEngine.map { loadEngine in
+            LiveTranscript(folder: request.folder, outlet: outlet, loadEngine: loadEngine) { [timing] ago in
+                clock.value.position(at: timing.now() - ago)
+            }
+        }
+        return Recording(
+            clock: clock, tracks: tracks, outlet: outlet, transcript: transcript, tasks: tasks, activity: activity)
     }
 
     private static func sendLevels(
