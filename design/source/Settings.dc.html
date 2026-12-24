@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Goatola settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1a1a1a;text-decoration:none}a:hover{color:#6b6b6b}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 780px; box-sizing: border-box; background: #ffffff; color: #1a1a1a; font-family: Geist, -apple-system, system-ui, sans-serif; font-size: 16px; line-height: 24px; display: flex; flex-direction: column">
+<div aria-hidden="true" style="display: flex; gap: 8px; padding: 24px 0 0 20px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></span></div>
+<main style="padding: 44px 56px 40px; display: flex; flex-direction: column; gap: 42px">
+<h1 style="margin: 0; max-width: 860px; font-size: 38px; line-height: 43px; font-weight: 500; letter-spacing: -0.03em; text-wrap: balance">Settings. <span style="color: #767676">Audio stays on this Mac. The transcript and any saved screens go only to the model you pick.</span></h1>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 40px 72px">
+<fieldset style="border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column">
+<legend style="padding: 0; margin-bottom: 12px; font-size: 21px; line-height: 27px; font-weight: 500; letter-spacing: -0.015em">Who writes your notes</legend>
+<label style="display: flex; align-items: center; gap: 14px; min-height: 60px"><input type="radio" name="model" checked="" style="margin: 0; width: 18px; height: 18px; flex: none; accent-color: #1a1a1a"><span><span style="font-size: 18px; font-weight: 500">OpenAI</span><br><span style="color: #6b6b6b">6.2 Sol, about 5 cents a meeting</span></span></label>
+<label style="display: flex; align-items: center; gap: 14px; min-height: 60px"><input type="radio" name="model" style="margin: 0; width: 18px; height: 18px; flex: none; accent-color: #1a1a1a"><span><span style="font-size: 18px; font-weight: 500">Claude</span><br><span style="color: #6b6b6b">Add an API key to use it</span></span></label>
+<label style="display: flex; align-items: center; gap: 14px; min-height: 60px"><input type="radio" name="model" style="margin: 0; width: 18px; height: 18px; flex: none; accent-color: #1a1a1a"><span><span style="font-size: 18px; font-weight: 500">Gemini</span><br><span style="color: #6b6b6b">Add an API key to use it</span></span></label>
+<label style="display: flex; align-items: center; gap: 14px; min-height: 60px"><input type="radio" name="model" style="margin: 0; width: 18px; height: 18px; flex: none; accent-color: #1a1a1a"><span><span style="font-size: 18px; font-weight: 500">Another model</span><br><span style="color: #6b6b6b">Any compatible address, or one running on this Mac</span></span></label>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px"><button style="border: 0; border-radius: 999px; height: 44px; padding: 0 20px; font-size: 16px; font-weight: 500; color: #1a1a1a; background: #f0f0ee">Change OpenAI model</button><button style="border: 0; border-radius: 999px; height: 44px; padding: 0 20px; font-size: 16px; font-weight: 500; color: #1a1a1a; background: #f0f0ee">Edit API keys</button></div>
+</fieldset>
+<div style="display: flex; flex-direction: column; gap: 36px; min-width: 0">
+<section style="display: flex; flex-direction: column">
+<h2 style="margin: 0 0 8px; font-size: 21px; line-height: 27px; font-weight: 500; letter-spacing: -0.015em">Obsidian</h2>
+<label style="display: flex; align-items: center; gap: 14px; min-height: 44px; font-size: 18px"><input type="checkbox" checked="" style="margin: 0; width: 18px; height: 18px; flex: none; accent-color: #1a1a1a">Save every meeting as a Markdown file</label>
+<label style="display: flex; align-items: center; gap: 14px; min-height: 44px; font-size: 18px"><input type="checkbox" style="margin: 0; width: 18px; height: 18px; flex: none; accent-color: #1a1a1a">Include the transcript</label>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 10px"><button style="border: 0; border-radius: 999px; height: 44px; padding: 0 20px; font-size: 16px; font-weight: 500; color: #1a1a1a; background: #f0f0ee">Choose folder</button><span style="color: #6b6b6b">Saving to Vault/Meetings</span></div>
+</section>
+<fieldset style="border: 0; margin: 0; padding: 0; min-width: 0">
+<legend style="padding: 0; margin-bottom: 8px; font-size: 21px; line-height: 27px; font-weight: 500; letter-spacing: -0.015em">Appearance</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 0 28px; font-size: 18px">
+<label style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input type="radio" name="look" data-look="auto" checked="" style="margin: 0; width: 18px; height: 18px; accent-color: #1a1a1a">Match this Mac</label>
+<label style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input type="radio" name="look" data-look="light" style="margin: 0; width: 18px; height: 18px; accent-color: #1a1a1a">Light</label>
+<label style="display: flex; align-items: center; gap: 12px; min-height: 44px"><input type="radio" name="look" data-look="dark" style="margin: 0; width: 18px; height: 18px; accent-color: #1a1a1a">Dark</label>
+</div>
+</fieldset>
+<section style="display: flex; flex-direction: column">
+<h2 style="margin: 0 0 8px; font-size: 21px; line-height: 27px; font-weight: 500; letter-spacing: -0.015em">Screen</h2>
+<label style="display: flex; align-items: center; gap: 14px; min-height: 44px; font-size: 18px"><input type="checkbox" checked="" style="margin: 0; width: 18px; height: 18px; flex: none; accent-color: #1a1a1a">Offer to watch a window when I record</label>
+</section>
+<section style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px">
+<div><h2 style="margin: 0; font-size: 21px; line-height: 27px; font-weight: 500; letter-spacing: -0.015em">Recordings</h2><span style="color: #6b6b6b">Audio and screens go after 7 days. Transcripts stay.</span></div>
+<button style="border: 0; border-radius: 999px; height: 44px; padding: 0 20px; font-size: 16px; font-weight: 500; color: #1a1a1a; background: #f0f0ee">Change</button>
+</section>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1160,"height":780}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

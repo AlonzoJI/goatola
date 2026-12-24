@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Goatola today, dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;color-scheme:dark}
+a{color:#f4f4f1;text-decoration:none}a:hover{color:#a6a6a0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 780px; box-sizing: border-box; background: #181816; color: #f4f4f1; font-family: Geist, -apple-system, system-ui, sans-serif; font-size: 16px; line-height: 24px; display: flex; flex-direction: column">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 28px; padding: 18px 56px 0 20px">
+<div aria-hidden="true" style="display: flex; gap: 8px; margin-right: 0"><span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></span></div>
+<nav aria-label="Main" style="display: flex; gap: 22px; font-size: 15px; font-weight: 500"><a href="#today" aria-current="page">Today</a><a href="#library" style="color: #a6a6a0">Library</a><a href="#templates" style="color: #a6a6a0">Templates</a></nav>
+<div style="flex: 1 1 0"></div>
+<button style="border: 0; background: none; padding: 0; font-size: 15px; color: #a6a6a0">Search</button>
+</header>
+<main id="today" style="padding: 48px 56px 40px; display: flex; flex-direction: column; gap: 36px">
+<section style="display: flex; flex-direction: column; gap: 26px">
+<h1 style="margin: 0; max-width: 900px; font-size: 50px; line-height: 54px; font-weight: 500; letter-spacing: -0.035em; text-wrap: balance">Weekly casing starts in 12 minutes. <span style="color: #94948e">The title, the guest list and the template are ready from your calendar.</span></h1>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button style="border: 0; border-radius: 999px; height: 46px; padding: 0 22px; font-size: 16px; font-weight: 500; color: #181816; background: #f4f4f1">Record when it starts</button>
+<button style="border: 0; border-radius: 999px; height: 46px; padding: 0 22px; font-size: 16px; font-weight: 500; color: #f4f4f1; background: #2e2e2b">Record something else</button>
+</div>
+</section>
+<section aria-label="Your day from Google Calendar" style="position: relative; height: 88px">
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 40px; height: 2px; background: #3a3a36"></div>
+<sc-for list="{{ events }}" as="e" hint-placeholder-count="4">
+<div style="position: absolute; left: {{ e.left }}; width: {{ e.width }}; top: 0; height: 88px">
+<div style="height: 42px; border-radius: 4px 4px 0 0; background: {{ e.fill }}"></div>
+<div style="margin-top: 7px; font-size: 14px; line-height: 18px; font-weight: 500; white-space: nowrap">{{ e.title }}</div>
+<div style="font-size: 14px; line-height: 18px; color: #a6a6a0; white-space: nowrap">{{ e.time }}</div>
+</div>
+</sc-for>
+<div aria-hidden="true" style="position: absolute; left: 72.6%; top: -8px; width: 2px; height: 56px; background: #f4f4f1"></div>
+</section>
+<section aria-label="Recent meetings" style="display: flex; flex-direction: column">
+<sc-for list="{{ recent }}" as="m" hint-placeholder-count="4">
+<a href="#note" style="display: flex; align-items: center; gap: 20px; padding: 9px 0">
+<svg aria-hidden="true" width="52" height="52" viewBox="{{ m.horn.box }}" style="flex: none"><sc-for list="{{ m.horn.rings }}" as="p" hint-placeholder-count="26"><path d="{{ p.d }}" fill="{{ p.f }}"></path></sc-for></svg>
+<span style="flex: 1; min-width: 0; font-size: 21px; line-height: 27px; font-weight: 500; letter-spacing: -0.015em">{{ m.title }} <span style="color: #94948e">{{ m.gist }}</span></span>
+<span style="flex: none; font-size: 15px; color: #a6a6a0">{{ m.day }}</span>
+</a>
+</sc-for>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1160,"height":780}}'>
+class Component extends DCLogic {
+horn(o) {
+const out = []; let s = o.seed, who = 0, left = 0;
+const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+const T = o.turns * 2 * Math.PI, r = (x) => 5 * Math.pow(7.4, x);
+const pt = (a, q) => (50 + q * Math.cos(a)).toFixed(1) + ' ' + (50 + q * Math.sin(a)).toFixed(1);
+for (let i = 0; i < o.n; i++) {
+if (left <= 0) { who = 1 - who; left = 2 + Math.floor(rnd() * (who ? 5 : 3)); }
+left--;
+const a = 2.6 + T * i / o.n, b = 2.6 + T * (i + 0.8) / o.n, ra = r(i / o.n), rb = r((i + 0.8) / o.n), w = 0.2 + 0.12 * rnd();
+out.push({ d: 'M' + pt(a, ra * (1 - w)) + 'L' + pt(a, ra * (1 + w)) + 'L' + pt(b, rb * (1 + w)) + 'L' + pt(b, rb * (1 - w)) + 'Z', f: who ? o.them : o.me });
+}
+const v = out.flatMap((p) => p.d.match(/-?[\d.]+/g).map(Number)), xs = v.filter((_, i) => i % 2 === 0), ys = v.filter((_, i) => i % 2 === 1);
+const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), z = Math.max(x1 - x0, y1 - y0) + 1;
+return { rings: out, box: [(x0 + x1 - z) / 2, (y0 + y1 - z) / 2, z, z].map((q) => q.toFixed(1)).join(' ') };
+}
+renderVals() {
+const mk = (seed, minutes) => this.horn({ seed, n: Math.round(12 + minutes * 0.5), turns: 0.75 + minutes / 48, me: '#f4f4f1', them: '#f5b400' });
+return {
+events: [
+{ left: '11.1%', width: '9.3%', fill: '#3a3a36', title: 'Lecture', time: '10:00' },
+{ left: '44.4%', width: '5.6%', fill: '#f4f4f1', title: 'Coffee chat', time: '1:00, recorded' },
+{ left: '75%', width: '11.1%', fill: '#ffc21a', title: 'Weekly casing', time: '3:45 to 4:45' }
+],
+recent: [
+{ horn: mk(4711, 27), title: 'Coffee chat.', gist: 'Moved into consulting and offered to review your resume.', day: 'Today' },
+{ horn: mk(90210, 52), title: 'Mock product case.', gist: 'Strong structure, but the metrics came late.', day: 'Yesterday' },
+{ horn: mk(31337, 31), title: 'Resume review.', gist: 'Cut the summary and lead with the startup.', day: 'Dec 12' },
+{ horn: mk(1234, 64), title: 'Capstone presentation.', gist: 'Demo first, then the architecture slide.', day: 'Dec 9' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

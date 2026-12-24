@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Goatola live meeting, dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;color-scheme:dark}
+a{color:#f4f4f1;text-decoration:none}a:hover{color:#a6a6a0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 780px; box-sizing: border-box; background: #181816; color: #f4f4f1; font-family: Geist, -apple-system, system-ui, sans-serif; font-size: 16px; line-height: 24px; display: flex; flex-wrap: wrap; align-items: stretch">
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<div aria-hidden="true" style="display: flex; gap: 8px; padding: 24px 0 0 20px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></span></div>
+<div style="flex: 1; padding: 44px 56px 36px; display: flex; flex-direction: column; gap: 34px">
+<h1 style="margin: 0; max-width: 600px; font-size: 38px; line-height: 43px; font-weight: 500; letter-spacing: -0.03em">Weekly casing. <span style="color: #94948e">Started at 3:45 with one guest, using mock interview feedback.</span></h1>
+<div style="display: flex; flex-direction: column; gap: 10px; max-width: 580px; font-size: 21px; line-height: 30px; letter-spacing: -0.01em">
+<div>good intro, under 2 min</div>
+<div>picked a meal planning app</div>
+<div>3 segments, went with busy parents</div>
+<div>asked about goal late??</div>
+<div style="margin-top: 16px">pricing</div>
+<div style="padding-left: 28px">no number, ask again</div>
+<div style="padding-left: 28px">free tier idea was good<span aria-hidden="true" style="display: inline-block; width: 2px; height: 25px; margin-left: 3px; vertical-align: -5px; background: #f4f4f1"></span></div>
+</div>
+<section aria-label="Your screen" style="margin-top: auto; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<div aria-hidden="true" style="box-sizing: border-box; width: 148px; height: 92px; padding: 12px; border-radius: 6px; background: #2e2e2b; display: flex; flex-direction: column; gap: 7px; overflow: hidden"><span style="display: block; width: 70%; height: 7px; border-radius: 2px; background: #a6a6a0"></span><span style="display: block; width: 100%; height: 5px; border-radius: 2px; background: #3d3d39"></span><span style="display: block; width: 92%; height: 5px; border-radius: 2px; background: #3d3d39"></span><span style="display: block; width: 96%; height: 5px; border-radius: 2px; background: #3d3d39"></span><span style="display: block; width: 40%; height: 5px; border-radius: 2px; background: #3d3d39"></span></div>
+<div aria-hidden="true" style="box-sizing: border-box; width: 148px; height: 92px; padding: 12px; border-radius: 6px; background: #2e2e2b; display: flex; flex-direction: column; gap: 7px; overflow: hidden"><div style="display: flex; align-items: flex-end; gap: 8px; height: 68px"><span style="flex: 1; height: 26px; border-radius: 2px; background: #3d3d39"></span><span style="flex: 1; height: 40px; border-radius: 2px; background: #3d3d39"></span><span style="flex: 1; height: 62px; border-radius: 2px; background: #a6a6a0"></span><span style="flex: 1; height: 34px; border-radius: 2px; background: #3d3d39"></span></div></div>
+<div aria-hidden="true" style="box-sizing: border-box; width: 148px; height: 92px; padding: 12px; border-radius: 6px; background: #2e2e2b; display: flex; flex-direction: column; gap: 7px; overflow: hidden"><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; height: 68px"><span style="border-radius: 3px; background: #3d3d39"></span><span style="border-radius: 3px; background: #a6a6a0"></span><span style="border-radius: 3px; background: #3d3d39"></span></div></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px"><span><span style="font-weight: 500">Watching the case prompt window.</span> <span style="color: #a6a6a0">3 screens saved.</span></span><button style="border: 0; background: none; padding: 0; height: 32px; font-size: 16px; color: #f4f4f1; text-decoration: underline; text-underline-offset: 3px">Stop watching</button></div>
+</section>
+</div>
+</main>
+<aside aria-label="Recording" style="flex: 1 1 400px; min-width: 0; box-sizing: border-box; background: #242421; padding: 28px 32px 32px; display: flex; flex-direction: column; justify-content: space-between; gap: 20px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 38px; line-height: 44px; font-weight: 500; letter-spacing: -0.03em; font-variant-numeric: tabular-nums">18:42</span><button style="border: 0; border-radius: 999px; height: 46px; padding: 0 22px; font-size: 16px; font-weight: 500; color: #1a1a1a; background: #ffc21a">Stop recording</button></div>
+<svg role="img" aria-label="Horn showing who has been talking. White rings are you, marigold rings are your guest." viewBox="{{ horn.box }}" style="width: 100%; max-width: 400px; margin: 0 auto; display: block"><sc-for list="{{ horn.rings }}" as="p" hint-placeholder-count="96"><path d="{{ p.d }}" fill="{{ p.f }}"></path></sc-for></svg>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<p style="margin: 0; font-size: 18px; line-height: 25px; font-weight: 500; min-height: 75px">The bigger question for me is whether they come back in week two</p>
+<div style="display: flex; gap: 20px; font-size: 15px"><span style="display: flex; align-items: center; gap: 7px"><span aria-hidden="true" style="width: 5px; height: 16px; background: #f4f4f1"></span>You</span><span style="display: flex; align-items: center; gap: 7px"><span aria-hidden="true" style="width: 5px; height: 16px; background: #ffc21a"></span>Your guest, talking now</span></div>
+</div>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1160,"height":780}}'>
+class Component extends DCLogic {
+horn(o) {
+const out = []; let s = o.seed, who = 0, left = 0;
+const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+const T = o.turns * 2 * Math.PI, r = (x) => 4 * Math.pow(8.6, x);
+const pt = (a, q) => (50 + q * Math.cos(a)).toFixed(2) + ' ' + (50 + q * Math.sin(a)).toFixed(2);
+for (let i = 0; i < o.n; i++) {
+if (left <= 0) { who = 1 - who; left = 3 + Math.floor(rnd() * (who ? 9 : 4)); }
+left--;
+const a = 2.2 + T * i / o.n, b = 2.2 + T * (i + 0.72) / o.n, ra = r(i / o.n), rb = r((i + 0.72) / o.n), w = 0.13 + 0.15 * rnd();
+out.push({ d: 'M' + pt(a, ra * (1 - w)) + 'L' + pt(a, ra * (1 + w)) + 'L' + pt(b, rb * (1 + w)) + 'L' + pt(b, rb * (1 - w)) + 'Z', f: (who || i > o.n - 6) ? o.them : o.me });
+}
+const v = out.flatMap((p) => p.d.match(/-?[\d.]+/g).map(Number)), xs = v.filter((_, i) => i % 2 === 0), ys = v.filter((_, i) => i % 2 === 1);
+const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), z = Math.max(x1 - x0, y1 - y0) + 1;
+return { rings: out, box: [(x0 + x1 - z) / 2, (y0 + y1 - z) / 2, z, z].map((q) => q.toFixed(1)).join(' ') };
+}
+renderVals() {
+return { horn: this.horn({ seed: 777, n: 120, turns: 2.6, me: '#f4f4f1', them: '#ffc21a' }) };
+}
+}
+</script>
+</body>
+</html>

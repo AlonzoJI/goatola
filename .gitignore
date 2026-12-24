@@ -1,0 +1,14 @@
+.DS_Store
+.claude/worktrees/
+.claude/settings.local.json
+.build/
+build/
+DerivedData/
+*.xcodeproj
+node_modules/
+dist/
+.env*
+recordings/
+*.caf
+*.m4a
+*.sqlite*

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Goatola templates</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1a1a1a;text-decoration:none}a:hover{color:#6b6b6b}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 780px; box-sizing: border-box; background: #ffffff; color: #1a1a1a; font-family: Geist, -apple-system, system-ui, sans-serif; font-size: 16px; line-height: 24px; display: flex; flex-direction: column">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 28px; padding: 18px 56px 0 20px">
+<div aria-hidden="true" style="display: flex; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></span></div>
+<nav aria-label="Main" style="display: flex; gap: 22px; font-size: 15px; font-weight: 500"><a href="#today" style="color: #6b6b6b">Today</a><a href="#library" style="color: #6b6b6b">Library</a><a href="#templates" aria-current="page">Templates</a></nav>
+<div style="flex: 1 1 0"></div>
+<button style="border: 0; background: none; padding: 0; font-size: 15px; font-weight: 500; color: #1a1a1a">Make one from past meetings</button>
+</header>
+<main style="padding: 44px 56px 40px; display: flex; flex-wrap: wrap; gap: 36px 72px">
+<div style="flex: 999 1 500px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+<h1 style="margin: 0; max-width: 620px; font-size: 38px; line-height: 43px; font-weight: 500; letter-spacing: -0.03em">Mock interview feedback. <span style="color: #767676">Shaped by your last 6 mock interviews.</span></h1>
+<section style="display: flex; flex-direction: column; gap: 8px; max-width: 580px">
+<h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 500; color: #6b6b6b">Take notes as</h2>
+<p style="margin: 0; font-size: 21px; line-height: 29px; letter-spacing: -0.01em">A product manager interviewing for an APM role. Be direct, use the candidate's own words and score each answer from 1 to 4.</p>
+</section>
+<fieldset style="border: 0; margin: 0; padding: 0; min-width: 0">
+<legend style="padding: 0; margin-bottom: 2px; font-size: 16px; line-height: 22px; font-weight: 500; color: #6b6b6b">My part in it</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 0 26px; font-size: 18px">
+<label style="display: flex; align-items: center; gap: 11px; min-height: 44px"><input type="radio" name="part" style="margin: 0; width: 18px; height: 18px; accent-color: #1a1a1a">Interviewer</label>
+<label style="display: flex; align-items: center; gap: 11px; min-height: 44px"><input type="radio" name="part" style="margin: 0; width: 18px; height: 18px; accent-color: #1a1a1a">Candidate</label>
+<label style="display: flex; align-items: center; gap: 11px; min-height: 44px"><input type="radio" name="part" checked="" style="margin: 0; width: 18px; height: 18px; accent-color: #1a1a1a">Ask me each time</label>
+</div>
+</fieldset>
+<section style="display: flex; flex-direction: column; gap: 8px; max-width: 600px">
+<h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 500; color: #6b6b6b">Write these sections</h2>
+<p style="margin: 0; font-size: 21px; line-height: 31px; letter-spacing: -0.01em">Tell me about yourself, product sense, strategy, metrics, strengths, areas to improve and next steps</p>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 500; color: #6b6b6b">Read this first</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; font-size: 18px"><span>Scoring rubric</span><span>Job description</span><button style="border: 0; border-radius: 999px; height: 44px; padding: 0 20px; font-size: 16px; font-weight: 500; color: #1a1a1a; background: #f0f0ee">Add a file</button></div>
+</section>
+</div>
+<aside aria-label="Changes Goatola noticed" style="flex: 1 1 340px; min-width: 0; max-width: 400px; display: flex; flex-direction: column; gap: 44px">
+<section style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 12px"><sc-for list="{{ horns }}" as="h" hint-placeholder-count="4"><svg aria-hidden="true" width="62" height="62" viewBox="{{ h.box }}" style="flex: none"><sc-for list="{{ h.rings }}" as="p" hint-placeholder-count="30"><path d="{{ p.d }}" fill="{{ p.f }}"></path></sc-for></svg></sc-for></div>
+<p style="margin: 0; font-size: 21px; line-height: 28px; font-weight: 500; letter-spacing: -0.015em">You keep adding a hire signal. <span style="color: #767676">You typed one into 4 of these 6 notes, but the template doesn't ask for it.</span></p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><button style="border: 0; border-radius: 999px; height: 44px; padding: 0 20px; font-size: 16px; font-weight: 500; color: #ffffff; background: #1a1a1a">Add hire signal</button><button style="border: 0; border-radius: 999px; height: 44px; padding: 0 20px; font-size: 16px; font-weight: 500; color: #1a1a1a; background: #f0f0ee">Leave it out</button></div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 16px">
+<p style="margin: 0; font-size: 21px; line-height: 28px; font-weight: 500; letter-spacing: -0.015em">You often delete metrics. <span style="color: #767676">It was cut from 3 notes where the case never got that far.</span></p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><button style="border: 0; border-radius: 999px; height: 44px; padding: 0 20px; font-size: 16px; font-weight: 500; color: #ffffff; background: #1a1a1a">Only when discussed</button><button style="border: 0; border-radius: 999px; height: 44px; padding: 0 20px; font-size: 16px; font-weight: 500; color: #1a1a1a; background: #f0f0ee">Always keep it</button></div>
+</section>
+<p style="margin: 0; color: #6b6b6b">Nothing changes until you say so. You can go back to any earlier version.</p>
+</aside>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1160,"height":780}}'>
+class Component extends DCLogic {
+horn(o) {
+const out = []; let s = o.seed, who = 0, left = 0;
+const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+const T = o.turns * 2 * Math.PI, r = (x) => 5 * Math.pow(7.4, x);
+const pt = (a, q) => (50 + q * Math.cos(a)).toFixed(1) + ' ' + (50 + q * Math.sin(a)).toFixed(1);
+for (let i = 0; i < o.n; i++) {
+if (left <= 0) { who = 1 - who; left = 2 + Math.floor(rnd() * (who ? 5 : 3)); }
+left--;
+const a = 2.6 + T * i / o.n, b = 2.6 + T * (i + 0.8) / o.n, ra = r(i / o.n), rb = r((i + 0.8) / o.n), w = 0.2 + 0.12 * rnd();
+out.push({ d: 'M' + pt(a, ra * (1 - w)) + 'L' + pt(a, ra * (1 + w)) + 'L' + pt(b, rb * (1 + w)) + 'L' + pt(b, rb * (1 - w)) + 'Z', f: who ? o.them : o.me });
+}
+const v = out.flatMap((p) => p.d.match(/-?[\d.]+/g).map(Number)), xs = v.filter((_, i) => i % 2 === 0), ys = v.filter((_, i) => i % 2 === 1);
+const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), z = Math.max(x1 - x0, y1 - y0) + 1;
+return { rings: out, box: [(x0 + x1 - z) / 2, (y0 + y1 - z) / 2, z, z].map((q) => q.toFixed(1)).join(' ') };
+}
+renderVals() {
+const mk = (seed, minutes) => this.horn({ seed, n: Math.round(12 + minutes * 0.5), turns: 0.75 + minutes / 48, me: '#1a1a1a', them: '#f5b400' });
+return { horns: [mk(90210, 52), mk(2468, 66), mk(1357, 49), mk(8642, 38)] };
+}
+}
+</script>
+</body>
+</html>
