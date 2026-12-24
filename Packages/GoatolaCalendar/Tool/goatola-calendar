@@ -1,0 +1,41 @@
+#!/bin/sh
+# Builds the calendar test app when the code changed, then opens it and shows what it prints.
+# macOS gives calendar permission to an app, so the tool has to live inside a signed one.
+set -eu
+package=$(cd "$(dirname "$0")/.." && pwd)
+root=$(cd "$package/../.." && pwd)
+build=${BUILD_DIR:-$root/build}
+mkdir -p "$build"
+build=$(cd "$build" && pwd)
+app="$build/Goatola Calendar.app"
+binary="$app/Contents/MacOS/goatola-calendar"
+
+swift build --quiet -c release --package-path "$package" --scratch-path "$build/packages/GoatolaCalendarTool" \
+    --product goatola-calendar >&2
+new="$build/packages/GoatolaCalendarTool/release/goatola-calendar"
+stamp="$app/Contents/Resources/source.sum"
+sum=$(cat "$new" "$package/Tool/Info.plist" | shasum -a 256)
+# Signing only when something changed keeps the permission steady.
+if [ ! -f "$stamp" ] || [ "$(cat "$stamp")" != "$sum" ]; then
+    identity=$("$root/scripts/signing.sh")
+    rm -rf "$app"
+    mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+    cp "$new" "$binary"
+    cp "$package/Tool/Info.plist" "$app/Contents/Info.plist"
+    printf '%s\n' "$sum" > "$stamp"
+    codesign --force --sign "$identity" "$app" 2>/dev/null
+fi
+
+# Opened this way, the app asks for its own permission instead of the terminal's.
+output=$(mktemp)
+tail -n +1 -f "$output" &
+reader=$!
+finish() {
+    pkill -f "$binary" 2>/dev/null || true
+    sleep 0.3
+    kill "$reader" 2>/dev/null || true
+    rm -f "$output"
+}
+trap finish EXIT
+trap 'exit 130' INT TERM
+open -n -W --stdout "$output" --stderr "$output" "$app" --args "$@"
