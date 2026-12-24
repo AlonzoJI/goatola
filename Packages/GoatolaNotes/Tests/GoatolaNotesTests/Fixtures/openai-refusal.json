@@ -1,0 +1,18 @@
+{
+ "id": "resp_1",
+ "object": "response",
+ "status": "completed",
+ "error": null,
+ "output": [
+  {
+   "type": "message",
+   "role": "assistant",
+   "content": [
+    {
+     "type": "refusal",
+     "refusal": "I'm sorry, I cannot assist with that request."
+    }
+   ]
+  }
+ ]
+}

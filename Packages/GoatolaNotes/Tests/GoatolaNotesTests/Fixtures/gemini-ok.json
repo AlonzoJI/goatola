@@ -1,0 +1,21 @@
+{
+ "id": "v1_1",
+ "object": "interaction",
+ "status": "completed",
+ "model": "gemini-3.8-flash",
+ "steps": [
+  {
+   "type": "thought",
+   "signature": "x"
+  },
+  {
+   "type": "model_output",
+   "content": [
+    {
+     "type": "text",
+     "text": "REPLY"
+    }
+   ]
+  }
+ ]
+}
