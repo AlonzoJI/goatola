@@ -1,0 +1,41 @@
+#!/bin/sh
+# Builds the screen test app, then runs a command with it.
+# It is opened as its own app, so macOS asks about it and not about Terminal.
+set -eu
+package=$(cd "$(dirname "$0")/.." && pwd)
+root=$(cd "$package/../.." && pwd)
+build=${BUILD_DIR:-$root/build}
+app="$build/Goatola Screens.app"
+binary="$app/Contents/MacOS/goatola-screens"
+
+swift build --quiet -c release --package-path "$package" --scratch-path "$build/packages/GoatolaScreensTool" \
+    --product goatola-screens >&2
+new="$build/packages/GoatolaScreensTool/release/goatola-screens"
+stamp="$app/Contents/Resources/source.sum"
+sum=$(cat "$new" "$package/Tool/Info.plist" | shasum -a 256)
+# Signing only when something changed keeps the permission steady.
+if [ ! -f "$stamp" ] || [ "$(cat "$stamp")" != "$sum" ]; then
+    identity=$("$root/scripts/signing.sh")
+    rm -rf "$app"
+    mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+    cp "$new" "$binary"
+    cp "$package/Tool/Info.plist" "$app/Contents/Info.plist"
+    printf '%s\n' "$sum" > "$stamp"
+    codesign --force --sign "$identity" "$app" 2>/dev/null
+fi
+
+# The app starts in another folder, so make a --folder path complete first.
+if [ "${2:-}" = "--folder" ] && [ -n "${3:-}" ]; then
+    mkdir -p "$3"
+    set -- "$1" --folder "$(cd "$3" && pwd)"
+fi
+output=$(mktemp)
+tail -f "$output" &
+tail=$!
+trap 'pkill -TERM -f "$binary" || true' INT TERM
+trap 'sleep 0.3; kill "$tail" 2>/dev/null || true; rm -f "$output"' EXIT
+open -n -W --stdout "$output" --stderr "$output" "$app" --args "$@" &
+opened=$!
+# Control-C ends the first wait, so wait again for the last events.
+wait "$opened" || true
+while pgrep -qf "$binary"; do sleep 0.1; done
