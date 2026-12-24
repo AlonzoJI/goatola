@@ -1,0 +1,29 @@
+#!/bin/sh
+# Builds the recorder app when the code changed, then runs a command with it.
+# macOS gives audio permission to an app, so the tool has to live inside a signed one.
+set -eu
+package=$(cd "$(dirname "$0")/.." && pwd)
+root=$(cd "$package/../.." && pwd)
+build=${BUILD_DIR:-$root/build}
+app="$build/Goatola Recorder.app"
+binary="$app/Contents/MacOS/goatola-audio"
+
+# A running recorder keeps its app, so stop and status never replace it in the middle of a recording.
+if [ ! -x "$binary" ] || ! pgrep -qf "Contents/MacOS/goatola-audio serve"; then
+    swift build --quiet -c release --package-path "$package" --scratch-path "$build/packages/GoatolaAudioTool" \
+        --product goatola-audio >&2
+    new="$build/packages/GoatolaAudioTool/release/goatola-audio"
+    stamp="$app/Contents/Resources/source.sum"
+    sum=$(cat "$new" "$package/Tool/Info.plist" | shasum -a 256)
+    # Signing only when something changed keeps the permission steady.
+    if [ ! -f "$stamp" ] || [ "$(cat "$stamp")" != "$sum" ]; then
+        identity=$("$root/scripts/signing.sh")
+        rm -rf "$app"
+        mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+        cp "$new" "$binary"
+        cp "$package/Tool/Info.plist" "$app/Contents/Info.plist"
+        printf '%s\n' "$sum" > "$stamp"
+        codesign --force --sign "$identity" "$app" 2>/dev/null
+    fi
+fi
+exec "$binary" "$@"
