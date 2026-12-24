@@ -2,162 +2,107 @@ import GoatolaKit
 import GoatolaLook
 import SwiftUI
 
-/// A plain stand-in. Stage 4 replaces it.
+/// Rough notes beside the recording. Everything lives in `Recording`, so closing the window loses nothing.
 struct LiveScreen: View {
-    @Bindable var recording: Recording
+    let recording: Recording
     @Environment(AppModel.self) private var app
+    @LookScale private var scale
     @State private var title = ""
     @State private var templates: [Template] = []
-    @FocusState private var isTyping: Bool
+    @State private var isShowingDetails = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            controls
-            ForEach(messages, id: \.self) { Text($0).textStyle(.body) }
-            HStack(alignment: .top, spacing: 32) {
-                TextEditor(text: $recording.notesText)
-                    .textStyle(.roughNote)
-                    .scrollContentBackground(.hidden)
-                    .focused($isTyping)
-                    .accessibilityLabel("Rough notes")
-                    .overlay(alignment: .topLeading) {
-                        if recording.notesText.isEmpty {
-                            Text("Type rough notes here").textStyle(.roughNote).foregroundStyle(.look(.gray))
-                                .padding(.leading, 5).allowsHitTesting(false).accessibilityHidden(true)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                transcript.frame(maxWidth: .infinity)
+        GeometryReader { window in
+            // Counts room in lines of text, so larger text and a smaller window are treated alike.
+            let isShort = window.size.height / scale < 680
+            HStack(spacing: 0) {
+                notes(isShort: isShort)
+                    .padding(EdgeInsets(top: isShort ? 20 : 44, leading: 56, bottom: isShort ? 24 : 36, trailing: 56))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                RecordingPanel(recording: recording, stop: stop)
+                    .frame(width: panelWidth(in: window.size.width))
             }
-            watching
         }
-        .padding(.horizontal, 56).padding(.bottom, 32)
+        .foregroundStyle(.look(.ink))
+        .background(.look(.ground))
         .task {
             title = recording.meeting.title
-            isTyping = true
             templates = (try? await app.services.store.templates()) ?? []
         }
         .onChange(of: recording.meeting.title) { title = recording.meeting.title }
-        .onDisappear { Task { await recording.rename(title) } }
     }
 
-    private var controls: some View {
-        HStack(spacing: 12) {
-            TextField("Title", text: $title).textFieldStyle(.plain).textStyle(.row)
-                .onSubmit { Task { await recording.rename(title) } }
-            if recording.template?.myPart == .askEachTime {
-                Picker("Your part", selection: part) {
-                    Text("Your part").tag(MyPart?.none)
-                    Text("Interviewer").tag(MyPart?.some(.interviewer))
-                    Text("Candidate").tag(MyPart?.some(.candidate))
-                }
-                .labelsHidden().fixedSize()
+    private func notes(isShort: Bool) -> some View {
+        VStack(alignment: .leading, spacing: isShort ? 20 : 34) {
+            Button { isShowingDetails = true } label: {
+                TwoToneHeadline("\(recording.meeting.title)", detail: LiveWords.detail(of: recording, templates: templates))
+                    .lineLimit(isShort ? 2 : 4)
+                    .multilineTextAlignment(.leading)
+                    .contentShape(Rectangle())
             }
-            Picker("Template", selection: template) {
-                ForEach(templates) { Text($0.name).tag($0.id) }
+            .buttonStyle(.plain)
+            .help("Change the title, template or your part")
+            .accessibilityHint("Changes the title, template or your part")
+            .frame(maxWidth: 600 * scale, alignment: .leading)
+            .popover(isPresented: $isShowingDetails, arrowEdge: .bottom) {
+                MeetingDetailsForm(recording: recording, title: $title, templates: templates)
             }
-            .labelsHidden().fixedSize()
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                Text(LookFormat.clock(recording.time.ms)).textStyle(.barClock)
+            if recording.template?.myPart == .askEachTime, recording.meeting.myPart == nil {
+                PartQuestion(recording: recording)
             }
-            Button(recording.isPaused ? "Resume" : "Pause") {
-                Task { recording.isPaused ? await recording.resume() : await recording.pause() }
-            }
-            .buttonStyle(.look(.quiet, size: .regular)).disabled(recording.isStopping)
-            Button("Stop recording") {
-                Task {
-                    await recording.rename(title)
-                    await app.stopRecording()
-                }
-            }
-            .buttonStyle(.look(.main, size: .regular)).disabled(recording.isStopping)
+            RoughNotesEditor(recording: recording, scale: scale)
+                .frame(maxWidth: 580 * scale, minHeight: 60, maxHeight: .infinity)
+                // The editor keeps room for the cursor, so this lines the words up with the headline.
+                .padding(.leading, -NotesTextView.cursorRoom)
+                .layoutPriority(-1)
+            WatchedScreens(recording: recording, isShort: isShort)
         }
     }
 
-    private var transcript: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
-                ForEach(recording.segments) { TranscriptLine(source: $0.source, startMs: $0.startMs, text: $0.bestText) }
-                ForEach(AudioSource.allCases, id: \.self) { source in
-                    if let draft = recording.drafts[source] {
-                        TranscriptLine(source: source, startMs: draft.startMs, text: draft.text).opacity(0.6)
-                    }
-                }
-                if recording.segments.isEmpty, recording.drafts.isEmpty {
-                    Text("Words show up here as people talk.").textStyle(.transcript).foregroundStyle(.look(.gray))
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .defaultScrollAnchor(.bottom)
+    private func panelWidth(in width: CGFloat) -> CGFloat {
+        min(400 * min(scale, 1.4), max(340, width - 660))
     }
 
-    private var watching: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 10) {
-                    ForEach(recording.screens) { screen in
-                        VStack(spacing: 4) {
-                            AsyncImage(url: screen.imagePath.map { URL(filePath: $0) }) { $0.resizable().scaledToFit() } placeholder: { Color.look(.faint) }
-                                .frame(width: 120, height: 74)
-                                .accessibilityLabel("Screen saved at \(LookFormat.clock(screen.atMs))")
-                            Button("Delete") { Task { await recording.delete(screen) } }.buttonStyle(.plain).textStyle(.event)
-                        }
-                    }
-                }
-            }
-            HStack(spacing: 12) {
-                if let window = recording.window {
-                    Text("Watching \(window.title).").textStyle(.label).lineLimit(1)
-                    Text(recording.screens.count == 1 ? "1 screen saved." : "\(recording.screens.count) screens saved.")
-                        .textStyle(.body).foregroundStyle(.look(.gray))
-                    Button("Stop watching") { Task { await recording.stopWatching() } }
-                } else {
-                    Button("Watch a window") { Task { await recording.watchWindow() } }
-                }
-            }
-            .buttonStyle(.look(.quiet, size: .regular)).disabled(recording.isStopping)
+    private func stop() {
+        Task {
+            await recording.rename(title)
+            await app.stopRecording()
         }
-        .frame(maxHeight: recording.screens.isEmpty ? 44 : 150)
+    }
+}
+
+/// Shown only when the template asks each time and there is no answer yet.
+private struct PartQuestion: View {
+    let recording: Recording
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) { content }
+            VStack(alignment: .leading, spacing: 8) { content }
+        }
     }
 
-    private var messages: [String] {
-        var messages: [String] = []
-        if recording.problems.contains(.micDenied) {
-            messages.append("Goatola can’t use the mic, so your side is not being recorded. Turn it on in System Settings.")
-        } else if recording.lostTracks.contains(.mic) {
-            messages.append("The mic stopped working. The other side is still recording and Goatola keeps trying.")
+    @ViewBuilder private var content: some View {
+        Text("Which part are you playing?").textStyle(.body)
+        HStack(spacing: 8) {
+            Button("Interviewer") { Task { await recording.choose(.interviewer) } }
+            Button("Candidate") { Task { await recording.choose(.candidate) } }
         }
-        if recording.lostTracks.contains(.system) {
-            messages.append("The call’s sound stopped coming in. Your mic is still recording and Goatola keeps trying.")
-        }
-        if recording.problems.contains(.modelUnavailable) {
-            messages.append("There is no live transcript because the speech model is not on this Mac. The audio is being recorded.")
-        }
-        if recording.problems.contains(.diskFull) {
-            messages.append("This Mac is out of space, so new audio is not being saved. Free some space now.")
-        } else if recording.problems.contains(.saveFailed) {
-            messages.append("Some of this meeting could not be saved yet. Goatola keeps trying.")
-        }
-        if recording.problems.contains(.systemAudioSilent) {
-            messages.append("Goatola can’t hear the call. Turn on system audio recording for Goatola in System Settings.")
-        }
-        if let notice = recording.notice { messages.append(notice) }
-        return messages
+        .buttonStyle(.look(.quiet, size: .regular))
     }
+}
 
-    private var part: Binding<MyPart?> {
-        Binding { recording.meeting.myPart } set: { part in Task { await recording.choose(part) } }
-    }
+/// Text that acts, underlined as in the design.
+struct UnderlinedButtonStyle: ButtonStyle {
+    var style = LookTextStyle.body
+    @Environment(\.isEnabled) private var isEnabled
 
-    private var template: Binding<String> {
-        Binding {
-            recording.template?.templateID ?? ""
-        } set: { id in
-            Task {
-                guard let version = try? await app.services.store.templateVersions(id).first else { return }
-                await recording.choose(version)
-            }
-        }
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .textStyle(style)
+            .underline()
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+            .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
     }
 }
