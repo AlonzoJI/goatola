@@ -1,0 +1,65 @@
+name: Goatola
+options:
+  bundleIdPrefix: com.jaredalonzo
+  createIntermediateGroups: true
+  deploymentTarget:
+    macOS: "26.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    # The Makefile passes the certificate, so signing never depends on this file.
+    CODE_SIGN_STYLE: Manual
+
+packages:
+  GoatolaKit: { path: Packages/GoatolaKit }
+  GoatolaAudio: { path: Packages/GoatolaAudio }
+  GoatolaStore: { path: Packages/GoatolaStore }
+  GoatolaNotes: { path: Packages/GoatolaNotes }
+  GoatolaLook: { path: Packages/GoatolaLook }
+  GoatolaCalendar: { path: Packages/GoatolaCalendar }
+  GoatolaScreens: { path: Packages/GoatolaScreens }
+  GoatolaAsk: { path: Packages/GoatolaAsk }
+  GoatolaTemplates: { path: Packages/GoatolaTemplates }
+
+targets:
+  Goatola:
+    type: application
+    platform: macOS
+    # Every file under App is picked up when make generates the project.
+    sources: [App]
+    dependencies:
+      - package: GoatolaKit
+      - package: GoatolaAudio
+      - package: GoatolaStore
+      - package: GoatolaNotes
+      - package: GoatolaLook
+      - package: GoatolaCalendar
+      - package: GoatolaScreens
+      - package: GoatolaAsk
+      - package: GoatolaTemplates
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jaredalonzo.goatola
+        ENABLE_APP_SANDBOX: false
+        ENABLE_HARDENED_RUNTIME: false
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Goatola
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSApplicationCategoryType: public.app-category.productivity
+        NSMicrophoneUsageDescription: Goatola records your side of the meeting. The audio stays on this Mac.
+        NSAudioCaptureUsageDescription: Goatola records what other people say in the meeting. The audio stays on this Mac.
+        NSCalendarsFullAccessUsageDescription: Goatola reads your events to fill in titles and guests and to offer to record. It never changes your calendar.
+        NSScreenCaptureUsageDescription: Goatola saves pictures of the one window you pick, so your notes can explain what was on it.
+
+schemes:
+  Goatola:
+    build:
+      targets:
+        Goatola: all

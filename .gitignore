@@ -12,3 +12,4 @@ recordings/
 *.caf
 *.m4a
 *.sqlite*
+App/Info.plist

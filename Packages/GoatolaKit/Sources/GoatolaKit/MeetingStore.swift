@@ -1,0 +1,141 @@
+import Foundation
+
+public struct MeetingFilter: Sendable, Hashable {
+    public var folderID: String?
+    public var templateID: String?
+    public var dates: Range<Date>?
+    public var limit: Int?
+
+    public init(folderID: String? = nil, templateID: String? = nil, dates: Range<Date>? = nil, limit: Int? = nil) {
+        self.folderID = folderID
+        self.templateID = templateID
+        self.dates = dates
+        self.limit = limit
+    }
+}
+
+/// One row on Today, in Library or in the menu bar.
+public struct MeetingRow: Sendable, Hashable, Identifiable {
+    public var meeting: Meeting
+    public var summary: String?
+    /// Enough to draw the small horn.
+    public var segments: [Segment]
+
+    public var id: String { meeting.id }
+
+    public init(meeting: Meeting, summary: String?, segments: [Segment]) {
+        self.meeting = meeting
+        self.summary = summary
+        self.segments = segments
+    }
+}
+
+public struct SearchHit: Sendable, Hashable {
+    public var meetingID: String
+    public var title: String
+    public var snippet: String
+    /// Set when the match is in the transcript or on a screen, so a click can open that moment.
+    public var atMs: Int?
+
+    public init(meetingID: String, title: String, snippet: String, atMs: Int? = nil) {
+        self.meetingID = meetingID
+        self.title = title
+        self.snippet = snippet
+        self.atMs = atMs
+    }
+}
+
+/// The folder and template used the last time a repeating event was recorded.
+public struct LastChoice: Sendable, Hashable {
+    public var folderID: String?
+    public var templateID: String?
+
+    public init(folderID: String?, templateID: String?) {
+        self.folderID = folderID
+        self.templateID = templateID
+    }
+}
+
+public struct WatchedCalendar: Codable, Sendable, Hashable, Identifiable {
+    public var id: String
+    public var name: String
+
+    public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+}
+
+public enum StoreError: Error, Sendable, Hashable {
+    case notFound(String)
+}
+
+public protocol MeetingStore: Sendable {
+    // Meetings
+    /// Newest first.
+    func meetings(_ filter: MeetingFilter) async throws -> [MeetingRow]
+    func detail(_ meetingID: String) async throws -> MeetingDetail?
+    /// Adds or replaces the meeting. Pass nil to leave its guests alone.
+    func save(_ meeting: Meeting, guests: [Guest]?) async throws
+    func deleteMeeting(_ meetingID: String) async throws
+    /// Yields the current value at once, then again after each change.
+    func watchMeetings(_ filter: MeetingFilter) -> AsyncThrowingStream<[MeetingRow], any Error>
+    func watchDetail(_ meetingID: String) -> AsyncThrowingStream<MeetingDetail?, any Error>
+
+    // Transcript
+    /// Saves a final segment. Drafts are never stored.
+    @discardableResult
+    func append(_ heard: HeardSegment, to meetingID: String) async throws -> Segment
+    /// Swaps in a transcript finished later from the audio files.
+    func replaceSegments(_ heard: [HeardSegment], in meetingID: String) async throws
+    /// Sets the corrected text by segment ID. Nil goes back to the words first heard.
+    func setCorrections(_ corrections: [Int64: String?]) async throws
+    func wordList() async throws -> [WordFix]
+    func saveWord(_ word: WordFix) async throws
+    func removeWord(heard: String) async throws
+
+    // Notes
+    func saveRawNotes(_ raw: RawNotes, for meetingID: String) async throws
+    /// Saves what the model wrote. Clears `edited`, because it belonged to the earlier version.
+    func saveEnhancedNote(_ note: NoteDocument, provider: ModelProvider, model: String, for meetingID: String) async throws
+    func saveEditedNote(_ note: NoteDocument, for meetingID: String) async throws
+
+    // Screens and questions
+    @discardableResult
+    func addScreen(_ screen: CapturedScreen, to meetingID: String) async throws -> Screen
+    /// Removes the picture and the text read from it.
+    func deleteScreen(_ screenID: Int64) async throws
+    @discardableResult
+    func addQuestion(_ question: String, atMs: Int?, answer: Answer?, to meetingID: String) async throws -> Question
+
+    // Folders
+    func folders() async throws -> [Folder]
+    func saveFolder(_ folder: Folder) async throws
+    /// Keeps the meetings and takes them out of the folder.
+    func deleteFolder(_ folderID: String) async throws
+
+    // Templates
+    func templates() async throws -> [Template]
+    /// Newest first.
+    func templateVersions(_ templateID: String) async throws -> [TemplateVersion]
+    /// Always adds a version and makes it current. The number in `version` is ignored.
+    @discardableResult
+    func saveTemplate(named name: String, _ version: TemplateVersion) async throws -> Template
+    func templateFiles(_ templateID: String) async throws -> [TemplateFile]
+    func setTemplateFiles(_ files: [TemplateFile], for templateID: String) async throws
+    func suggestions(_ templateID: String) async throws -> [TemplateSuggestion]
+    func saveSuggestion(_ suggestion: TemplateSuggestion) async throws
+
+    // Calendar
+    func watchedCalendars() async throws -> [WatchedCalendar]
+    func setWatchedCalendars(_ calendars: [WatchedCalendar]) async throws
+    func lastChoice(seriesID: String) async throws -> LastChoice?
+
+    // Search and upkeep
+    func search(_ text: String, folderID: String?, dates: Range<Date>?) async throws -> [SearchHit]
+    /// Call at launch. Marks meetings left in `recording` as `interrupted` and returns them.
+    func markInterrupted() async throws -> [Meeting]
+    /// Deletes old audio and pictures and returns the IDs of the meetings it changed.
+    @discardableResult
+    func cleanUp(now: Date, keepDays: Int) async throws -> [String]
+}
