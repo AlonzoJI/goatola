@@ -13,6 +13,7 @@ public enum RecorderErrorCode: String, Codable, Sendable, CaseIterable {
 }
 
 /// Words from one track. A track has at most one draft, and the next segment for that track replaces it.
+/// A draft with empty text means the last draft was not speech, so clear it.
 public struct HeardSegment: Codable, Sendable, Hashable {
     public var source: AudioSource
     public var startMs: Int

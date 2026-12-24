@@ -202,7 +202,11 @@ import Testing
             guard case .saved(let screen) = event else { continue }
             #expect(FileManager.default.fileExists(atPath: screen.imagePath))
             saved += 1
-            if saved == 3 { await watcher.stop() }
+            if saved == 3 {
+                try await watcher.deleteScreen(at: screen.imagePath)
+                #expect(!FileManager.default.fileExists(atPath: screen.imagePath))
+                await watcher.stop()
+            }
         }
         #expect(saved == 3 && last == .stopped(.asked))
     }

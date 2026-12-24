@@ -42,4 +42,8 @@ public actor FakeWindowWatcher: WindowWatcher {
         continuation?.finish()
         continuation = nil
     }
+
+    public func deleteScreen(at imagePath: String) throws {
+        do { try FileManager.default.removeItem(atPath: imagePath) } catch CocoaError.fileNoSuchFile {}
+    }
 }

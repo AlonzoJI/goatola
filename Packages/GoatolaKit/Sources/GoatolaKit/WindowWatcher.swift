@@ -42,4 +42,7 @@ public protocol WindowWatcher: Sendable {
     /// Watches the picked window. `clock` gives the current time in the recording in milliseconds.
     func start(saveTo folder: URL, clock: @escaping @Sendable () -> Int) async throws -> AsyncStream<WatchEvent>
     func stop() async
+    /// Deletes one saved screen with its text at once. The same picture is not saved again while watching.
+    /// Delete the matching store row too.
+    func deleteScreen(at imagePath: String) async throws
 }
