@@ -1,37 +1,19 @@
 import Foundation
 import GoatolaKit
 
-/// The reading half of a calendar store. Tests use a fake one and the app uses `EventKitSource`.
+/// The reading half of a calendar service. Tests use a fake one and the app uses `GoogleSource`.
 /// It has no way to write, so nothing built on it can change an event.
 protocol CalendarSource: Sendable {
-    func permission() async -> CalendarPermission
-    func requestPermission() async throws
-    func accounts() async -> [CalendarAccount]
-    /// Every event that overlaps these dates in these calendars.
-    func events(in dates: Range<Date>, calendarIDs: Set<String>) async -> [SourceEvent]
-    /// Yields after anything that could change what the other calls return.
+    func access() async throws -> CalendarAccess
+    func connect() async throws
+    func calendars() async throws -> [WatchedCalendar]
+    /// Every event that overlaps these dates in these calendars. It can return a few more.
+    func events(in dates: Range<Date>, calendarIDs: Set<String>) async throws -> [SourceEvent]
+    /// Yields whenever it is time to read again.
     func changes() async -> AsyncStream<Void>
 }
 
-enum CalendarPermission: Sendable {
-    case notAsked, denied, allowed
-}
-
-struct CalendarAccount: Sendable, Hashable {
-    enum Kind: Sendable { case calDAV, other }
-
-    var name: String
-    var kind: Kind
-    var calendars: [WatchedCalendar]
-
-    /// EventKit does not say which company runs an account, and Jared can rename one.
-    /// Google syncs over CalDAV, and so does iCloud, so any other CalDAV account counts.
-    var mayBeGoogle: Bool {
-        kind == .calDAV && name.caseInsensitiveCompare("iCloud") != .orderedSame && !calendars.isEmpty
-    }
-}
-
-/// An event as the calendar store holds it, before Goatola works out guests and IDs.
+/// An event as Google holds it, before Goatola works out guests and IDs.
 struct SourceEvent: Sendable, Hashable {
     /// The ID the calendar server gave the event. Every guest's copy shares it.
     var serverID: String

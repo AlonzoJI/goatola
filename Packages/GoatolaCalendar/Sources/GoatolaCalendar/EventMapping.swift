@@ -3,7 +3,7 @@ import GoatolaKit
 
 extension SourceEvent {
     /// Nil when the event was cancelled.
-    /// `timeZone` is the Mac's own, which is the zone all-day events arrive in.
+    /// `timeZone` is the Mac's own, which is the zone all-day events are read in.
     func calendarEvent(myEmails: Set<String>, timeZone: TimeZone = .current) -> CalendarEvent? {
         guard !isCancelled else { return nil }
         let series = Self.seriesID(serverID)
@@ -20,12 +20,10 @@ extension SourceEvent {
             isDeclined: people.contains { $0.hasDeclined && $0.isJared(myEmails) })
     }
 
-    /// Changing one occurrence adds "/RID=" and a number. Choosing "This and following events" in
-    /// Google adds "_R" and a date. Both still belong to the series Jared knows.
+    /// Choosing "This and following events" in Google starts a new series with "_R" and a date in its ID.
+    /// It still belongs to the series Jared knows.
     static func seriesID(_ serverID: String) -> String {
-        serverID
-            .replacing(/\/RID=.*$/, with: "")
-            .replacing(/_R\d{8}(T\d{6}Z?)?(?=@google\.com$)/, with: "")
+        serverID.replacing(/_R\d{8}(T\d{6}Z?)?(?=@google\.com$)/, with: "")
     }
 
     /// An all-day event has a day and no moment, so its key must survive a change of time zone.
@@ -60,8 +58,7 @@ extension SourceEvent.Person {
 }
 
 extension [SourceEvent] {
-    /// EventKit only marks Jared on calendars it knows are his. His address from those events
-    /// also finds him on shared calendars.
+    /// Jared can have more than one address. One he uses on his own calendar also finds him on shared ones.
     var myEmails: Set<String> {
         Set(flatMap { $0.people + [$0.organizer].compactMap(\.self) }
             .filter(\.isMe).compactMap { $0.email?.lowercased() })

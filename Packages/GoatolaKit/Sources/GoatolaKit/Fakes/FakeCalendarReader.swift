@@ -26,7 +26,7 @@ public actor FakeCalendarReader: CalendarReader {
     public func access() -> CalendarAccess { state }
 
     public func requestAccess() -> CalendarAccess {
-        if state == .notAsked { state = .allowed }
+        if state == .signedOut || state == .expired { state = .allowed }
         return state
     }
 

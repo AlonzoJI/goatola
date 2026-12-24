@@ -1,8 +1,10 @@
 import AppKit
 import GoatolaCalendar
 import GoatolaKit
+import GoatolaStore
 
-/// A test tool that prints today's events. macOS only answers a real app, so it runs as one.
+/// A test tool that prints today's events. macOS only shows notifications from a real app, so it runs as one.
+/// It uses the sign-in from Goatola's Settings and never starts one itself.
 @main
 enum Main {
     static let usage = """
@@ -10,7 +12,7 @@ enum Main {
 
           (nothing)        print today's events and why Goatola would skip any of them
           --watch          print them again after each change, until Control-C
-          --status         print the calendar permission without asking for it
+          --status         print whether Google Calendar is connected
           --test-reminder  show a reminder for a pretend meeting and wait for Record
         """
 
@@ -26,7 +28,7 @@ enum Main {
         }
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        let reader = MacCalendarReader()
+        let reader = GoogleCalendarReader(signIn: GoogleSignIn(secrets: KeychainKeyStore()))
         Task {
             do {
                 switch arguments.first {
@@ -39,27 +41,27 @@ enum Main {
             } catch ReminderError.notAllowed {
                 print("Notifications are turned off. Turn them on in System Settings, under Notifications.")
             } catch {
-                print("That did not work. \(error.localizedDescription)")
+                print(error.localizedDescription)
             }
             exit(1)
         }
         app.run()
     }
 
-    static func status(_ reader: MacCalendarReader) async -> String {
+    static func status(_ reader: GoogleCalendarReader) async -> String {
         switch await reader.access() {
-        case .notAsked: CalendarDay.notAsked.message
-        case .denied: CalendarDay.noAccess.message
-        case .noAccount: CalendarDay.noAccount.message
-        case .allowed: "Goatola can read your calendar."
+        case .notSetUp: CalendarDay.notSetUp.message
+        case .signedOut: CalendarDay.signedOut.message
+        case .expired: CalendarDay.expired.message
+        case .allowed: "Google Calendar is connected."
         }
     }
 
     @MainActor
-    static func printEvents(_ reader: MacCalendarReader, watch: Bool) async throws {
+    static func printEvents(_ reader: GoogleCalendarReader, watch: Bool) async throws {
         NSApplication.shared.activate()
-        guard try await reader.requestAccess() == .allowed else { return print(await status(reader)) }
-        let calendars = await reader.calendars()
+        guard await reader.access() == .allowed else { return print(await status(reader)) }
+        let calendars = try await reader.calendars()
         let names = Dictionary(uniqueKeysWithValues: calendars.map { ($0.id, $0.name) })
         print("Calendars: \(calendars.map(\.name).joined(separator: ", "))")
         let everything = EventFilter(
@@ -85,7 +87,7 @@ enum Main {
     }
 
     @MainActor
-    static func testReminder(_ reader: MacCalendarReader) async throws {
+    static func testReminder(_ reader: GoogleCalendarReader) async throws {
         NSApplication.shared.activate()
         let start = Date().addingTimeInterval(70)
         let event = CalendarEvent(

@@ -15,7 +15,7 @@ This layout wins over any path in the spec.
 | `Packages/GoatolaStore` | SQLite, search and 7-day cleanup | store |
 | `Packages/GoatolaNotes` | Model adapters, the note check and Markdown export | writers |
 | `Packages/GoatolaLook` | Colors, type, the horn and shared controls | look |
-| `Packages/GoatolaCalendar` | EventKit reading and reminders | calendar |
+| `Packages/GoatolaCalendar` | Google Calendar sign-in, reading and reminders | calendar |
 | `Packages/GoatolaScreens` | Window watching and text reading | screens |
 | `Packages/GoatolaAsk` | Ask and transcript corrections | ask |
 | `Packages/GoatolaTemplates` | Template versions and suggestions | templates |

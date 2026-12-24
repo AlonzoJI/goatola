@@ -8,7 +8,7 @@ Read the spec's Front end section. Match `Main`, `Popover` and `Calendar` in `de
 
 - Today: one sentence about the next meeting, two buttons, the day on one line and recent meetings under it
 - Popover: the next meeting on marigold, two record buttons and the last three meetings
-- Calendar setup in three steps that show their real state
+- Calendar setup in three steps that show their real state. The picture shows the old way through the Mac. The steps are now to save the Google client, connect Google and choose what to watch
 - Library has no picture. Use the same rows as Today, with search across everything and folders. Clicking a search result opens that moment
 - The sentence on Today changes for no meetings, a meeting right now, no calendar access and an interrupted recording
 

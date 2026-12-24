@@ -194,4 +194,20 @@ import Testing
         try keys.removeKey(for: .claude)
         #expect(try keys.key(for: .claude) == nil)
     }
+
+    @Test func googleSecretsStayApartFromKeys() throws {
+        let keys = KeychainKeyStore(service: "com.jaredalonzo.goatola.tests.\(UUID().uuidString)")
+        defer {
+            try? keys.removeKey(for: .gemini)
+            for name in Secret.allCases { try? keys.removeSecret(name) }
+        }
+        try keys.setKey("made-up", for: .gemini)
+        try keys.setSecret(Data("one".utf8), for: .googleClient)
+        try keys.setSecret(Data("two".utf8), for: .googleClient)
+        #expect(try keys.secret(.googleClient) == Data("two".utf8))
+        #expect(try keys.secret(.googleTokens) == nil)
+        try keys.removeSecret(.googleClient)
+        #expect(try keys.secret(.googleClient) == nil)
+        #expect(try keys.key(for: .gemini) == "made-up")
+    }
 }

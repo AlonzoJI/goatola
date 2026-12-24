@@ -1,10 +1,11 @@
 import Foundation
 
 public enum CalendarAccess: Sendable, Hashable {
-    case notAsked
-    case denied
-    /// Allowed, but no Google account has been added to this Mac.
-    case noAccount
+    /// Jared has not entered his Google client ID and secret yet.
+    case notSetUp
+    case signedOut
+    /// Google ended the sign-in, so Jared has to sign in again.
+    case expired
     case allowed
 }
 
@@ -61,14 +62,16 @@ public struct EventFilter: Sendable, Hashable {
     }
 }
 
-/// Reads the Mac's calendars. It has no way to create or change an event.
+/// Reads Google Calendar. It has no way to create or change an event.
 public protocol CalendarReader: Sendable {
     func access() async -> CalendarAccess
+    /// Opens the Google sign-in when it is needed. Call it only when Jared asks.
     func requestAccess() async throws -> CalendarAccess
     func calendars() async throws -> [WatchedCalendar]
     /// Ordered by start time.
     func events(in dates: Range<Date>, _ filter: EventFilter) async throws -> [CalendarEvent]
-    /// Yields the current events at once, then again after each change.
+    /// Yields the current events at once, then again after each change. A lost connection later on keeps the
+    /// last events. It fails when the first read fails or the sign-in ends.
     func watchEvents(in dates: Range<Date>, _ filter: EventFilter) -> AsyncThrowingStream<[CalendarEvent], any Error>
     /// Replaces every earlier reminder with one a minute before each of these events.
     func scheduleReminders(for events: [CalendarEvent]) async throws

@@ -8,12 +8,12 @@ import UserNotifications
 @Suite struct ReminderTests {
     let clock = Clock(time(21, 9))
     let center: FakeCenter
-    let reader: MacCalendarReader
+    let reader: GoogleCalendarReader
 
     init() {
         let clock = clock
         center = FakeCenter(clock: clock)
-        reader = MacCalendarReader(source: FakeSource(), center: center, now: { clock.now })
+        reader = GoogleCalendarReader(source: FakeSource(), center: center, now: { clock.now })
     }
 
     private func event(_ id: String, _ start: Date, allDay: Bool = false) -> CalendarEvent {

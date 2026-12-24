@@ -18,7 +18,5 @@
     <string>26.0</string>
     <key>LSUIElement</key>
     <true/>
-    <key>NSCalendarsFullAccessUsageDescription</key>
-    <string>Goatola Calendar prints today's events as a test. It never changes your calendar.</string>
 </dict>
 </plist>

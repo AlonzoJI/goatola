@@ -55,7 +55,6 @@ targets:
         LSApplicationCategoryType: public.app-category.productivity
         NSMicrophoneUsageDescription: Goatola records your side of the meeting. The audio stays on this Mac.
         NSAudioCaptureUsageDescription: Goatola records what other people say in the meeting. The audio stays on this Mac.
-        NSCalendarsFullAccessUsageDescription: Goatola reads your events to fill in titles and guests and to offer to record. It never changes your calendar.
         NSScreenCaptureUsageDescription: Goatola saves pictures of the one window you pick, so your notes can explain what was on it.
 
 schemes:

@@ -4,32 +4,39 @@ import Synchronization
 
 @testable import GoatolaCalendar
 
-/// A calendar store made of plain values.
+/// A calendar service made of plain values.
 actor FakeSource: CalendarSource {
-    var state: CalendarPermission
-    var answer = CalendarPermission.allowed
-    var accountList: [CalendarAccount]
+    var state: CalendarAccess
     var eventList: [SourceEvent]
+    private var failure: GoogleCalendarError?
     private var listeners: [AsyncStream<Void>.Continuation] = []
 
-    init(_ events: [SourceEvent] = [], state: CalendarPermission = .allowed, accounts: [CalendarAccount] = [.google]) {
+    init(_ events: [SourceEvent] = [], state: CalendarAccess = .allowed) {
         eventList = events
         self.state = state
-        accountList = accounts
     }
 
     func set(_ events: [SourceEvent]) {
         eventList = events
+        failure = nil
         for listener in listeners { listener.yield() }
     }
 
-    func setAnswer(_ permission: CalendarPermission) { answer = permission }
-    func permission() -> CalendarPermission { state }
-    func requestPermission() { state = answer }
-    func accounts() -> [CalendarAccount] { state == .allowed ? accountList : [] }
+    func fail(_ error: GoogleCalendarError) {
+        failure = error
+        for listener in listeners { listener.yield() }
+    }
 
-    func events(in dates: Range<Date>, calendarIDs: Set<String>) -> [SourceEvent] {
-        eventList.filter {
+    func access() -> CalendarAccess { state }
+    func connect() { state = .allowed }
+    func calendars() throws -> [WatchedCalendar] {
+        if let failure { throw failure }
+        return Sample.calendars
+    }
+
+    func events(in dates: Range<Date>, calendarIDs: Set<String>) throws -> [SourceEvent] {
+        if let failure { throw failure }
+        return eventList.filter {
             calendarIDs.contains($0.calendarID) && $0.startsAt < dates.upperBound && $0.endsAt > dates.lowerBound
         }
     }
@@ -93,10 +100,6 @@ final class Clock: Sendable {
     }
 }
 
-extension CalendarAccount {
-    static let google = CalendarAccount(name: "Google", kind: .calDAV, calendars: Sample.calendars)
-}
-
 let newYork = TimeZone(identifier: "America/New_York")!
 let losAngeles = TimeZone(identifier: "America/Los_Angeles")!
 
@@ -133,6 +136,6 @@ let watched = EventFilter(calendarIDs: ["calendar-personal", "calendar-interview
 let monday = calendar(newYork).wholeDay(time(21, 12))
 let week = time(21, 0)..<time(28, 0)
 
-func reader(_ source: FakeSource) -> MacCalendarReader {
-    MacCalendarReader(source: source, center: FakeCenter(clock: Clock(time(21, 9))))
+func reader(_ source: FakeSource) -> GoogleCalendarReader {
+    GoogleCalendarReader(source: source, center: FakeCenter(clock: Clock(time(21, 9))))
 }

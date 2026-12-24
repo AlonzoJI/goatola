@@ -3,21 +3,19 @@ import GoatolaKit
 
 /// What one day of the calendar can look like, including the reasons it can be empty.
 public enum CalendarDay: Sendable, Hashable {
-    case notAsked
-    case noAccess
-    case noAccount
-    /// No calendar is chosen, or the chosen ones are gone from this Mac.
+    case notSetUp
+    case signedOut
+    case expired
+    /// No calendar is chosen, or the chosen ones are gone from the Google account.
     case nothingWatched
     case noMeetings
     case meetings([CalendarEvent])
 
     public var message: String {
         switch self {
-        case .notAsked: "Goatola has not asked to read your calendar yet."
-        case .noAccess:
-            "Goatola cannot read your calendar. Turn it on in System Settings, under Privacy & Security, then Calendars."
-        case .noAccount:
-            "There is no Google account on this Mac. Add one in System Settings, under Internet Accounts, and turn on Calendars."
+        case .notSetUp: "Google Calendar is not set up yet. Enter your client ID and secret in Settings."
+        case .signedOut: "Google Calendar is not connected. Connect it in Settings."
+        case .expired: "Google ended the sign-in. Connect again in Settings."
         case .nothingWatched: "Goatola is not watching any calendars. Choose at least one."
         case .noMeetings: "No meetings today."
         case .meetings(let events): events.count == 1 ? "1 meeting today." : "\(events.count) meetings today."
@@ -30,16 +28,21 @@ extension CalendarReader {
         _ date: Date, _ filter: EventFilter, in calendar: Calendar = .current
     ) async throws -> CalendarDay {
         switch await access() {
-        case .notAsked: return .notAsked
-        case .denied: return .noAccess
-        case .noAccount: return .noAccount
+        case .notSetUp: return .notSetUp
+        case .signedOut: return .signedOut
+        case .expired: return .expired
         case .allowed: break
         }
-        guard try await calendars().contains(where: { filter.calendarIDs.contains($0.id) }) else {
-            return .nothingWatched
+        do {
+            guard try await calendars().contains(where: { filter.calendarIDs.contains($0.id) }) else {
+                return .nothingWatched
+            }
+            let events = try await events(in: calendar.wholeDay(date), filter)
+            return events.isEmpty ? .noMeetings : .meetings(events)
+        } catch GoogleCalendarError.expired {
+            // Google only says so when it is asked.
+            return .expired
         }
-        let events = try await events(in: calendar.wholeDay(date), filter)
-        return events.isEmpty ? .noMeetings : .meetings(events)
     }
 }
 

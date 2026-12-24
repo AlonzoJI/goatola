@@ -9,10 +9,10 @@ Replace the fakes with the real packages, one at a time, and run `make check` af
 It needs to work, not look finished. Stage 4 brings the real screens.
 
 - Menu bar item with the next meeting, Record and Stop
-- First run steps for the mic, system audio and calendar permissions, each with its real test
+- First run steps for the mic and system audio permissions and for connecting Google Calendar, each with its real test
 - A meeting page with rough notes, the live transcript, the watched window and Stop
 - When a meeting stops, one request writes the finished note. A failure keeps everything and shows Try again
-- Settings for the model, API key, Obsidian folder, appearance and calendars
+- Settings for the model, API key, Obsidian folder, appearance and calendars. The Google Calendar part is already in `App/Screens/Settings`, so keep it working
 - A folder for each screen in `App/Screens/` with a placeholder: `Today`, `Library`, `Popover`, `CalendarSetup`, `Live`, `Note`, `Settings`, `Templates` and `Ask`. Keep navigation and shared state outside those folders, so four agents can replace the screens at the same time
 
 ## Done when

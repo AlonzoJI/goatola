@@ -49,11 +49,13 @@ It never receives the audio
 
 ### Google Calendar
 
-Goatola reads Google Calendar through the Mac’s own calendar store, using Apple’s EventKit. You add your Google account once and macOS keeps the events in sync, so the app needs no Google Cloud project and stores no Google tokens.
+Goatola reads Google Calendar straight from Google’s Calendar API, with read-only access. Google comes first. Reading the Mac’s own calendar store through EventKit comes back later as a second source beside it. That code is in git at `f1cba68`, in `EventKitSource.swift` and `MacCalendarReader.swift`.
 
-1. In System Settings, open Internet Accounts, add your Google account and turn on Calendars.
-2. Goatola asks for calendar access through `requestFullAccessToEvents`. Info.plist needs `NSCalendarsFullAccessUsageDescription`.
+1. In Settings, enter the client ID and secret of a Desktop app client from your own Google Cloud project. They are kept in the Keychain and never shown again.
+2. Connect Google Calendar opens Google in the browser. Sign-in uses PKCE and comes back to a port on 127.0.0.1. The tokens are kept in the Keychain.
 3. You pick which calendars to watch.
+
+Goatola asks for `calendar.calendarlist.readonly` and `calendar.events.readonly` only. It looks for changes every 30 seconds, because Google can only push them to a public web server.
 
 What the app does with each event
 
@@ -63,7 +65,7 @@ What the app does with each event
 - Ignores all-day events, declined events and events with no other guests unless you turn them on
 - Only reads. It never creates or edits an event
 
-Signing in to Google directly is the fallback if Mac sync proves too slow. It needs a Desktop app client with a [loopback redirect and PKCE](https://developers.google.com/identity/protocols/oauth2/native-app). Google expires sign-ins after seven days while a project is in Testing, and people with personal apps [report that the Publish button is disabled](https://discuss.google.dev/t/google-auth-platform-publish-app-disabled-for-external-testing-personal-use-oauth-app/402925), so you could be signing in every week.
+Google expires sign-ins after seven days while a project is in Testing, and people with personal apps [report that the Publish button is disabled](https://discuss.google.dev/t/google-auth-platform-publish-app-disabled-for-external-testing-personal-use-oauth-app/402925). When a sign-in ends, Goatola says so and Connect starts a new one.
 
 ### Screen context
 
