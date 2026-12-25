@@ -98,7 +98,8 @@ public protocol MeetingStore: Sendable {
     // Notes
     func saveRawNotes(_ raw: RawNotes, for meetingID: String) async throws
     /// Saves what the model wrote. Clears `edited`, because it belonged to the earlier version.
-    func saveEnhancedNote(_ note: NoteDocument, provider: ModelProvider, model: String, for meetingID: String) async throws
+    /// Pass no provider for a note that came from another app, and that app's name as the model.
+    func saveEnhancedNote(_ note: NoteDocument, provider: ModelProvider?, model: String, for meetingID: String) async throws
     func saveEditedNote(_ note: NoteDocument, for meetingID: String) async throws
 
     // Screens and questions

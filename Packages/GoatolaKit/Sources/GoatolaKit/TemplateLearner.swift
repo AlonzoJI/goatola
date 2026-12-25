@@ -18,6 +18,7 @@ public struct NotePair: Sendable, Hashable {
 /// Everything here learns the shape of notes. No name, quote or detail may reach a template.
 public protocol TemplateLearner: Sendable {
     /// Suggests an edit seen in at least 3 of the last 10 notes. Skips anything already refused.
+    /// Pass the notes newest first.
     func suggestions(for template: TemplateVersion, from notes: [NotePair], refused: [TemplateSuggestion]) async throws -> [TemplateSuggestion]
     /// Returns the changed version without saving it.
     func apply(_ change: TemplateChange, to version: TemplateVersion) -> TemplateVersion

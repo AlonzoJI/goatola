@@ -261,7 +261,7 @@ public final class SQLiteMeetingStore: MeetingStore {
     }
 
     public func saveEnhancedNote(
-        _ note: NoteDocument, provider: ModelProvider, model: String, for meetingID: String
+        _ note: NoteDocument, provider: ModelProvider?, model: String, for meetingID: String
     ) async throws {
         try await change(meetingID) { db in
             // The empty raw notes are only for a meeting where nothing was typed. An update leaves them alone.

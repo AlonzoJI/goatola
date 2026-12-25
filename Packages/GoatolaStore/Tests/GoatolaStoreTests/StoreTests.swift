@@ -113,6 +113,15 @@ import Testing
         #expect(try await store.detail("a")?.notes?.raw == RawNotes())
     }
 
+    @Test func aNoteFromAnotherAppHasNoProvider() async throws {
+        let store = try makeStore()
+        let id = try await store.add(Sample.meeting).id
+        try await store.saveEnhancedNote(Sample.note, provider: nil, model: "Other app", for: id)
+        let notes = try await store.detail(id)?.notes
+        #expect(notes?.enhanced == Sample.note)
+        #expect(notes?.provider == nil && notes?.model == "Other app")
+    }
+
     @Test func questionsKeepTheirSources() async throws {
         let store = try makeStore()
         try await store.save(Meeting(id: "a", title: "Call", startedAt: .now, status: .recording), guests: nil)
