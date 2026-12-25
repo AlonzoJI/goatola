@@ -364,6 +364,36 @@ struct AppModelTests {
         #expect(try await detail(id).meeting.templateID == "mock-interview")
     }
 
+    @Test func aLateCalendarNeverReplacesTheTemplateJaredPicked() async throws {
+        let event = Sample.events[2]
+        var last = meeting("last-week", .finished)
+        last.seriesID = event.seriesID
+        last.templateID = "mock-interview"
+        last.templateVersion = 1
+        try await store.save(last, guests: nil)
+        await app.record()
+        let recording = try #require(app.recording)
+        await recording.choose(try #require(try await store.templateVersions("real-interview").first))
+        await recording.attach(event)
+        let saved = try await detail(recording.id)
+        #expect(saved.meeting.title == event.title)
+        #expect(saved.meeting.templateID == "real-interview")
+        #expect(!saved.isAskOpen)
+    }
+
+    @Test func switchingAwayFromARealInterviewKeepsAskClosed() async throws {
+        await app.record()
+        let recording = try #require(app.recording)
+        #expect(try await detail(recording.id).isAskOpen)
+        for template in ["real-interview", "general-meeting"] {
+            await recording.choose(try #require(try await store.templateVersions(template).first))
+            #expect(try await !detail(recording.id).isAskOpen)
+        }
+        #expect(try await detail(recording.id).meeting.templateID == "general-meeting")
+        await app.stopRecording()
+        #expect(try await detail(recording.id).isAskOpen)
+    }
+
     @Test func nothingWatchedIsSaidPlainly() async throws {
         app.calendar.restart()
         #expect(await eventually { app.calendar.day(.now) == .nothingWatched })
