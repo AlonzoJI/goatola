@@ -264,6 +264,9 @@ public final class SQLiteMeetingStore: MeetingStore {
         _ note: NoteDocument, provider: ModelProvider?, model: String, for meetingID: String
     ) async throws {
         try await change(meetingID) { db in
+            if note.blocks.isEmpty, let old = try Self.bestNote(db, meetingID), !old.blocks.isEmpty {
+                throw StoreError.emptyNote
+            }
             // The empty raw notes are only for a meeting where nothing was typed. An update leaves them alone.
             try db.execute(
                 sql: """
@@ -278,6 +281,12 @@ public final class SQLiteMeetingStore: MeetingStore {
                     Timestamp.text(.now),
                 ])
         }
+    }
+
+    private static func bestNote(_ db: Database, _ meetingID: String) throws -> NoteDocument? {
+        let json = try String.fetchOne(
+            db, sql: "SELECT coalesce(edited_json, enhanced_json) FROM notes WHERE meeting_id = ?", arguments: [meetingID])
+        return try json.map { try JSONText.decode($0) }
     }
 
     public func saveEditedNote(_ note: NoteDocument, for meetingID: String) async throws {
