@@ -129,7 +129,7 @@ public struct NoteLine: View {
             pieces.append(Piece(blockID: typed.id, words: words, color: .ink))
         }
         for block in line.added {
-            let color: Palette = block.id == selectedBlockID ? .highlightText : isModelHeading ? .ink : .gray
+            let color: Palette = block.id == selectedBlockID ? .highlightText : .gray
             pieces.append(Piece(blockID: block.id, words: Self.words(of: block), color: color))
         }
         return pieces
