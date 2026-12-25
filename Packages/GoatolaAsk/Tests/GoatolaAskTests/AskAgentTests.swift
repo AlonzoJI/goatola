@@ -123,13 +123,29 @@ private func request(_ question: String, _ meeting: MeetingDetail = Sample.live,
 
     @Test(arguments: [
         "Did Sam give a price?", "what is rivera's method", "Who is sam@example.com?", "Is JARED right?",
-        "What did Angela Merkel say about RICE?",
+        "What did Angela Merkel say about RICE?", "why was dana kim fired from acme?", "how old is priya?",
     ]) func neverHappenWithAName(question: String) async throws {
         let api = FakeAPI(Reply.notInMeeting(.openAI))
         let answer = try await api.agent(.openAI).answer(request(question))
         #expect(api.requests.count == 1)
         #expect(answer.foundNothing)
         #expect(answer.text.contains("names a person"))
+    }
+
+    @Test func neverHappenWithAGuestWhoseNameHasNoSpacesAroundIt() async throws {
+        let api = FakeAPI(Reply.notInMeeting(.openAI))
+        var meeting = Sample.live
+        meeting.guests = [Guest(name: "李雷")]
+        #expect(try await api.agent(.openAI).answer(request("李雷是谁？", meeting)).foundNothing)
+        #expect(api.requests.count == 1)
+    }
+
+    @Test func neverHappenWithACompanyFromTheTitle() async throws {
+        let api = FakeAPI(Reply.notInMeeting(.openAI))
+        var meeting = Sample.live
+        meeting.meeting.title = "Call with Sarah from Google"
+        #expect(try await api.agent(.openAI).answer(request("what does google pay?", meeting)).foundNothing)
+        #expect(api.requests.count == 1)
     }
 
     @Test func neverHappenWithAPastedTranscript() async throws {

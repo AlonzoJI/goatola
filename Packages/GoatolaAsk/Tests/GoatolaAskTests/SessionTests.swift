@@ -42,6 +42,22 @@ private let id = Sample.live.id
         #expect(session.questions.last?.atMs == 5)
     }
 
+    @Test func heardWordsAreOnlySearchedAfterJaredAgrees() async throws {
+        let store = FakeMeetingStore(meetings: [Sample.live])
+        let api = FakeAPI(
+            Reply.notInMeeting(.openAI), Reply.notInMeeting(.openAI), Reply.web(.openAI, "An answer."))
+        let session = ask(store, api.agent(.openAI))
+        await session.ask("Did Acme really lose 4 million dollars?", heardAtMs: 5, searchWeb: true)
+        #expect(api.requests.count == 1)
+        #expect(session.waitingToSearch?.question == "Did Acme really lose 4 million dollars?")
+        #expect(await store.detail(id)?.questions.count == 2)
+
+        await session.searchForHeard()
+        #expect(api.requests.count == 3)
+        #expect(session.waitingToSearch == nil)
+        #expect(await store.detail(id)?.questions.last?.answer == "An answer.")
+    }
+
     @Test func aRealInterviewStaysClosedUntilRecordingStops() async throws {
         let store = FakeMeetingStore(meetings: [realInterview])
         let api = FakeAPI(Reply.meeting(.openAI, "Yes.", [("transcript", 1)]))
