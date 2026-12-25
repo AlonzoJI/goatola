@@ -111,9 +111,7 @@ struct NoteReply: Decodable {
         guard numbers.count == typed.count else { throw ReplyProblem("A typed line appears twice.") }
         guard numbers == numbers.sorted() else { throw ReplyProblem("A typed line was moved.") }
         for (block, line) in zip(returned, typed)
-        where block.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            != line.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        {
+        where block.text.wordsAsSent != line.text.wordsAsSent {
             throw ReplyProblem("A typed line was changed.")
         }
     }
