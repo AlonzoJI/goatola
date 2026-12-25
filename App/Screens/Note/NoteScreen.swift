@@ -228,7 +228,14 @@ struct NoteScreen: View {
                     Text(failure).textStyle(.body).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: 640, alignment: .leading)
                 }
-                retry(detail.meeting.status).buttonStyle(.look(.main, size: .regular))
+                HStack(spacing: 8) {
+                    if app.finisher.needsSpeechModel.contains(meetingID) {
+                        Button("Open Setup") { app.page = .setup }.buttonStyle(.look(.main, size: .regular))
+                        retry(detail.meeting.status).buttonStyle(.look(.quiet, size: .regular))
+                    } else {
+                        retry(detail.meeting.status).buttonStyle(.look(.main, size: .regular))
+                    }
+                }
             } else {
                 ProgressView().controlSize(.small).accessibilityLabel(state(detail.meeting.status) ?? "")
             }

@@ -16,6 +16,8 @@ final class Finisher {
     private(set) var work: [String: Work] = [:]
     /// Why the last try failed, in words for the screen. Gone after a relaunch, unlike the meeting's status.
     private(set) var failures: [String: String] = [:]
+    /// Meetings whose transcript waits for the speech model, so the screen can offer Setup.
+    private(set) var needsSpeechModel: Set<String> = []
     private(set) var exports: [String: Export] = [:]
 
     private let services: Services
@@ -66,6 +68,7 @@ final class Finisher {
         guard work[id] == nil else { return }
         work[id] = .transcribing
         failures[id] = nil
+        needsSpeechModel.remove(id)
         do {
             try await unsaved[id]?.saveEverything()
             guard let detail = try await services.store.detail(id) else { throw StoreError.notFound(id) }
@@ -89,10 +92,11 @@ final class Finisher {
                 $0.endedAt = $0.endedAt ?? $0.startedAt.addingTimeInterval(Double(lastMs) / 1_000)
             }
         } catch {
+            if case RecorderFailure.code(.modelUnavailable) = error { needsSpeechModel.insert(id) }
             failures[id] =
                 switch error {
                 case RecorderFailure.code(.modelUnavailable):
-                    "The speech model is not on this Mac yet. Download it in Setup, then try again. The recording is safe."
+                    "The speech model is not on this Mac yet. Get it in Setup, then try again. The recording is safe."
                 default: "The transcript could not be finished. The recording is safe, so you can try again."
                 }
             work[id] = nil
