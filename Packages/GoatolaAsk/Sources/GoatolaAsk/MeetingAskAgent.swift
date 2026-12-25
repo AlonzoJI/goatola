@@ -96,8 +96,33 @@ public struct MeetingAskAgent: AskAgent {
                 }
             if let source, !sources.contains(source) { sources.append(source) }
         }
-        guard !sources.isEmpty else { return nil }
+        guard !sources.isEmpty, Self.isSupported(text, by: reply.sources, request, notes) else { return nil }
         return Answer(text: text, sources: Array(sources.prefix(Self.mostSources)))
+    }
+
+    /// False when the answer has a number that is not where it says, or a name nobody mentioned.
+    private static func isSupported(
+        _ answer: String, by sources: [Reply.Source], _ request: AskRequest, _ notes: [NoteBlock]
+    ) -> Bool {
+        let meeting = request.meeting
+        let mentioned =
+            meeting.segments.flatMap { [$0.text, $0.bestText] } + meeting.screens.compactMap(\.text) + notes.map(\.text)
+            + meeting.guests.compactMap(\.name) + [meeting.meeting.title, request.question]
+        var cited = [request.question]
+        for source in sources {
+            let index = source.number - 1
+            switch source.kind {
+            case "transcript":
+                // A sentence is often split over two lines.
+                for near in (index - 1)...(index + 1) where meeting.segments.indices.contains(near) {
+                    cited += [meeting.segments[near].text, meeting.segments[near].bestText]
+                }
+            case "screen" where meeting.screens.indices.contains(index): cited.append(meeting.screens[index].text ?? "")
+            case "note" where notes.indices.contains(index): cited.append(notes[index].text)
+            default: break
+            }
+        }
+        return ClaimCheck(mentioned: mentioned).isSupported(answer, by: cited)
     }
 
     private static func notes(in meeting: MeetingDetail) -> [NoteBlock] {
