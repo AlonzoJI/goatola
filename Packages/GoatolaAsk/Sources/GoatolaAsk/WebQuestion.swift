@@ -28,17 +28,28 @@ struct WebQuestion: Sendable, Hashable {
         if text.contains("@") { return true }
         let parts = Set(names.flatMap(words).filter { $0.count > 1 })
         if !parts.isDisjoint(with: words(in: text)) { return true }
+        // Chinese, Japanese and Thai have no spaces, so a name there is part of a longer word.
+        if parts.contains(where: { part in !part.allSatisfy(hasSpacesBetweenWords) && text.contains(part) }) { return true }
 
-        // Catches people who were talked about but not invited.
+        // Catches people who were talked about but not invited. Names typed in lower case are only seen with capitals.
+        let capitalized = text.split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+        return [text, capitalized].contains { !Self.names(in: $0, [.personalName]).isEmpty }
+    }
+
+    private static func hasSpacesBetweenWords(_ letter: Character) -> Bool {
+        letter.unicodeScalars.allSatisfy { $0.value < 0x0E00 || (0x1E00...0x1FFF).contains($0.value) }
+    }
+
+    static func names(in text: String, _ kinds: Set<NLTag>) -> [String] {
         let tagger = NLTagger(tagSchemes: [.nameType])
         tagger.string = text
-        var found = false
+        var found: [String] = []
         tagger.enumerateTags(
             in: text.startIndex..<text.endIndex, unit: .word, scheme: .nameType,
             options: [.omitWhitespace, .omitPunctuation, .joinNames]
-        ) { tag, _ in
-            found = tag == .personalName
-            return !found
+        ) { tag, range in
+            if let tag, kinds.contains(tag) { found.append(String(text[range])) }
+            return true
         }
         return found
     }

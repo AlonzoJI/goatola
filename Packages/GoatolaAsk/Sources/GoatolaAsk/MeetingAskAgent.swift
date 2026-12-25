@@ -30,10 +30,12 @@ public struct MeetingAskAgent: AskAgent {
 
         let question: WebQuestion
         do {
-            question = try WebQuestion(request.question, names: request.meeting.guests.searchableNames + [ownerName])
+            let inTitle = WebQuestion.names(in: request.meeting.meeting.title, [.personalName, .organizationName])
+            question = try WebQuestion(
+                request.question, names: request.meeting.guests.searchableNames + [ownerName] + inTitle)
         } catch {
             return switch error {
-            case .namesSomeone: Self.nothing("The web was not searched because the question names a person.")
+            case .namesSomeone: Self.nothing("The web was not searched because the question names a person or a company you are meeting with.")
             case .tooLong: Self.nothing("The question is too long to search the web with.")
             }
         }
