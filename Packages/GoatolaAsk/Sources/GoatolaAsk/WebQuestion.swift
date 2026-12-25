@@ -1,0 +1,60 @@
+import Foundation
+import GoatolaKit
+import NaturalLanguage
+
+/// The only thing a web search can be made from. It holds a question and nothing about the meeting,
+/// and it can't be made from a question that names someone.
+struct WebQuestion: Sendable, Hashable {
+    enum Refusal: Error, Hashable {
+        case namesSomeone
+        /// Long enough to be a pasted piece of the transcript.
+        case tooLong
+    }
+
+    static let longest = 300
+
+    let text: String
+
+    /// - Parameter names: People who must never be searched for, such as the guests. Only compared, never kept.
+    init(_ question: String, names: [String]) throws(Refusal) {
+        let text = question.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard text.count <= Self.longest else { throw .tooLong }
+        guard !Self.namesSomeone(text, names) else { throw .namesSomeone }
+        self.text = text
+    }
+
+    /// Too strict on purpose. A guest called Will stops "What will it cost?", which only costs a rewording.
+    private static func namesSomeone(_ text: String, _ names: [String]) -> Bool {
+        if text.contains("@") { return true }
+        let parts = Set(names.flatMap(words).filter { $0.count > 1 })
+        if !parts.isDisjoint(with: words(in: text)) { return true }
+
+        // Catches people who were talked about but not invited.
+        let tagger = NLTagger(tagSchemes: [.nameType])
+        tagger.string = text
+        var found = false
+        tagger.enumerateTags(
+            in: text.startIndex..<text.endIndex, unit: .word, scheme: .nameType,
+            options: [.omitWhitespace, .omitPunctuation, .joinNames]
+        ) { tag, _ in
+            found = tag == .personalName
+            return !found
+        }
+        return found
+    }
+
+    private static func words(in text: String) -> [String] {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            // So that "Sam's" is still Sam.
+            .replacing("\u{2019}", with: "'")
+            .replacing("'s", with: " ")
+            .split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+}
+
+extension [Guest] {
+    /// Every name and the part of each address before the @.
+    var searchableNames: [String] {
+        flatMap { [$0.name, $0.email?.split(separator: "@").first.map(String.init)].compactMap(\.self) }
+    }
+}
