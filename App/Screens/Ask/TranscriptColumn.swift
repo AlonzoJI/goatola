@@ -51,7 +51,15 @@ struct TranscriptColumn: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .coordinateSpace(.named(Self.space))
             }
-            .defaultScrollAnchor(.bottom, for: .initialOffset)
+            // A finished one opens at the start. Opening at the end guesses the height of wrapped lines that are not
+            // laid out yet, which can leave the page blank.
+            .defaultScrollAnchor(isRecording ? .bottom : .top, for: .initialOffset)
+            .task {
+                guard isRecording else { return }
+                // The first lines take their room, then the end is where it says it is.
+                try? await Task.sleep(for: .milliseconds(50))
+                followEnd(scroll)
+            }
             .onScrollGeometryChange(for: Shown.self) {
                 Shown(top: $0.visibleRect.minY, bottom: $0.visibleRect.maxY, height: $0.contentSize.height)
             } action: { old, new in
