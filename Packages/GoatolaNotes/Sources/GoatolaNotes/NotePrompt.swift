@@ -84,7 +84,7 @@ struct NotePrompt {
             "[\(index + 1)] \(clock(screen.atMs)) \(oneLine(screen.text ?? "No text was read."))"
         }
         let typed = request.raw.wordedLines.enumerated().map { index, line in
-            String(repeating: "  ", count: max(0, line.indent)) + "[\(index + 1)] \(line.text.onOneLine)"
+            String(repeating: "  ", count: max(0, line.indent)) + "[\(index + 1)] \(oneLine(line.text))"
         }
         return [
             tag("details", details), tag("reference_files", files), tag("transcript", transcript),
@@ -149,7 +149,9 @@ extension AudioSource {
 
 extension String {
     /// For comparing a typed line with its copy. Only the words count, because the note keeps the typed line itself.
-    var wordsAsSent: String { split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+    var wordsAsSent: String {
+        split(whereSeparator: \.isWhitespace).joined(separator: " ").replacing("<", with: "\u{2039}")
+    }
 
     var onOneLine: String { split(whereSeparator: \.isNewline).joined(separator: " ") }
 }
