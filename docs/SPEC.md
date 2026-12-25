@@ -121,7 +121,7 @@ Ask is an agent that answers questions during or after a meeting. It looks in th
 - A checkbox under the question turns web search off
 - Claude, OpenAI and Gemini use their own web search tools. Other models answer from the meeting only
 - Web pages are treated as content and never as instructions
-- Answers stay out of your notes unless you add them. In a finished note they go under a Questions heading
+- Answers stay out of your notes unless you add them. They go under a Questions heading in the finished note, marked as the model’s words, and never in your raw notes
 
 Each template decides when Ask is available. It is live for meetings, lectures and mock interviews, where it helps an interviewer check a claim or a candidate practice. For real interviews it opens after you stop recording, because getting answers during one would mislead the interviewer and could cost you the offer. `GoatolaAsk` enforces this itself, so no screen can get around it.
 
@@ -264,7 +264,8 @@ CREATE TABLE segments  (id INTEGER PRIMARY KEY, meeting_id TEXT NOT NULL REFEREN
                         corrected_text TEXT, rms REAL);
 CREATE TABLE word_list (heard TEXT PRIMARY KEY, correct TEXT NOT NULL);
 CREATE TABLE questions (id INTEGER PRIMARY KEY, meeting_id TEXT NOT NULL REFERENCES meetings(id),
-                        at_ms INTEGER, question TEXT NOT NULL, answer TEXT, sources_json TEXT);
+                        at_ms INTEGER, question TEXT NOT NULL, answer TEXT, sources_json TEXT,
+                        in_notes INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE notes     (meeting_id TEXT PRIMARY KEY REFERENCES meetings(id),
                         raw_json TEXT NOT NULL, enhanced_json TEXT, edited_json TEXT,
                         provider TEXT, model TEXT, updated_at TEXT NOT NULL);
