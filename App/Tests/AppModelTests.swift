@@ -72,6 +72,21 @@ struct AppModelTests {
         #expect(requests.first?.raw == saved.notes?.raw)
     }
 
+    @Test func anAddedAnswerIsInTheNoteAndNeverInTheRawNotes() async throws {
+        await app.record()
+        let recording = try #require(app.recording)
+        recording.notesText = "pricing"
+        let answer = Answer(text: "Ten dollars.", sources: [.note(blockID: "x")])
+        let question = try await store.addQuestion("How much?", atMs: nil, answer: answer, to: recording.id)
+        try await store.addToNotes(questionID: question.id)
+        await app.stopRecording()
+        #expect(await status(recording.id, becomes: .finished))
+        let notes = try await detail(recording.id).notes
+        #expect(notes?.raw.lines.map(\.text) == ["pricing"])
+        #expect(notes?.enhanced?.blocks.last?.text == "How much? Ten dollars.")
+        #expect(notes?.enhanced?.blocks.last?.author == .ai)
+    }
+
     @Test func wordsHeardAfterStopStillReachTheNote() async throws {
         await app.record()
         let id = try #require(app.recording?.id)

@@ -70,6 +70,7 @@ targets:
       - package: GoatolaNotes
       - package: GoatolaLook
       - package: GoatolaCalendar
+      - package: GoatolaAsk
     settings:
       base:
         GENERATE_INFOPLIST_FILE: true
