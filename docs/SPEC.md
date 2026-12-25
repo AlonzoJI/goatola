@@ -377,7 +377,10 @@ Build the audio package first because it is the only part that could stop the pr
 
 ### Build status
 
-As of December 24, 2026, stages 0 to 6 are in `main`. Stage 7 is the review.
+As of December 25, 2026, stages 0 to 7 are in `main`.
+
+- **Fixed in the stage 7 review.** A blank model reply can no longer replace a note. Numbers and names the meeting does not support are dropped from notes and Ask. Ask stays closed after a crash or a template change in a real interview, and Claude can’t read that meeting through the MCP server until it ends. Corrections survive a transcript that is written again. Templates take only headings from an approved list. A web search for something Goatola heard asks first.
+- **Limits of the name and number check.** It reads English and checks numbers and names. A made-up claim without either can still get through, and the summary shows no sources.
 
 - **Templates in stage 6.** You can edit the persona, your part, files and sections, and go back to any earlier version. Goatola suggests changes from your edits without using a model, and a check keeps names and details out. **Make one from past meetings** builds a new template from notes you pick.
 - **Granola import in stage 6.** `Tools/GranolaImport` has a prompt that exports your meetings and a command that adds them to Goatola. It does a trial run first, backs up the library and adds nothing twice. It has only been tested on made-up exports.
