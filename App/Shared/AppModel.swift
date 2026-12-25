@@ -32,6 +32,9 @@ final class AppModel {
     @ObservationIgnored var openMainWindow: () -> Void = {}
 
     private let editor: MeetingEditor
+    private var drafts: [String: NoteDraft] = [:]
+    private var stopping: Task<Void, Never>?
+    private var stoppedToQuit: Recording?
     private var launch: Task<Void, Never>?
     private var listeners: [Task<Void, Never>] = []
 
@@ -67,8 +70,16 @@ final class AppModel {
                     calendar.restart()
                 }
             },
-            Task { [store = services.store] in
-                await (store as? SQLiteMeetingStore)?.cleanUpDaily { 7 }
+            Task {
+                // After a failed read the next try can be minutes away, so opening Goatola tries at once.
+                for await _ in NotificationCenter.default.notifications(named: NSApplication.didBecomeActiveNotification)
+                    .map({ _ in () }) where calendar.problem != nil
+                {
+                    calendar.restart()
+                }
+            },
+            Task { [store = services.store, settings] in
+                await (store as? SQLiteMeetingStore)?.cleanUpDaily { await settings.keepDays }
             },
         ]
     }
@@ -122,7 +133,8 @@ final class AppModel {
                     "Goatola can’t use the mic. Turn it on for Goatola in System Settings, then record again."
                 case RecorderFailure.code(.diskFull):
                     "This Mac is out of space, so nothing was recorded. Free some space and try again."
-                default: "The recording did not start. Try again."
+                case is RecorderFailure: "The recording did not start. Try again."
+                default: "The recording did not start. Check that this Mac has free space, then try again."
                 }
         }
     }
@@ -139,10 +151,78 @@ final class AppModel {
 
     /// Returns once the audio is safe. The transcript and note are finished after that.
     func stopRecording() async {
-        guard let stopped = recording, !stopped.isStopping else { return }
-        await stopped.stop()
-        recording = nil
-        if page == .live { page = .note(meetingID: stopped.id) }
+        guard let stopped = await endRecording() else { return }
         Task { await finisher.finish(stopped) }
+    }
+
+    /// Nil when there is nothing to stop, or when another press is already stopping it.
+    private func endRecording() async -> Recording? {
+        guard let stopped = recording else { return nil }
+        guard !stopped.isStopping else {
+            await stopping?.value
+            return nil
+        }
+        let task = Task {
+            await stopped.stop()
+            stopping = nil
+            recording = nil
+            finisher.keep(stopped)
+            if page == .live { page = .note(meetingID: stopped.id) }
+        }
+        stopping = task
+        await task.value
+        return stopped
+    }
+
+    // MARK: Quitting
+
+    var hasUnsavedWork: Bool { finisher.hasUnsavedWork || drafts.values.contains(where: \.isUnsaved) }
+
+    /// Stops a recording and saves what was typed. Returns false when something is still only in memory.
+    /// The transcript and note are left for the next launch, because macOS will not wait for them.
+    func prepareToQuit() async -> Bool {
+        if let stopped = await endRecording() { stoppedToQuit = stopped }
+        var isSaved = await finisher.saveEverything()
+        for draft in drafts.values { isSaved = await draft.saveNow() && isSaved }
+        return isSaved
+    }
+
+    /// Picks up where `prepareToQuit` left off when Jared decides not to quit.
+    func stayOpen() {
+        guard let stopped = stoppedToQuit else { return }
+        stoppedToQuit = nil
+        Task { await finisher.finish(stopped) }
+    }
+
+    // MARK: Finished notes
+
+    /// Edits the library has not taken yet are still here when Jared comes back to the page.
+    func draft(for meetingID: String) -> NoteDraft {
+        drafts = drafts.filter { $0.value.isUnsaved }
+        if let draft = drafts[meetingID] { return draft }
+        let draft = NoteDraft { [store = services.store] in try await store.saveEditedNote($0, for: meetingID) }
+        drafts[meetingID] = draft
+        return draft
+    }
+
+    /// Pass nil to take the meeting out of its folder.
+    func move(_ meetingID: String, to folder: Folder?) async {
+        do { try await editor.change(meetingID) { $0.folderID = folder?.id } } catch {
+            notice = "The folder could not be changed. Check that this Mac has free space, then try again."
+        }
+    }
+
+    /// Uses the folder that already has this name when there is one.
+    func move(_ meetingID: String, toFolderNamed name: String) async {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        do {
+            let known = try await services.store.folders().first { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }
+            let folder = known ?? Folder(name: name)
+            if known == nil { try await services.store.saveFolder(folder) }
+            await move(meetingID, to: folder)
+        } catch {
+            notice = "The folder could not be made. Check that this Mac has free space, then try again."
+        }
     }
 }

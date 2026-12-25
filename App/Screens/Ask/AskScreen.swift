@@ -15,7 +15,8 @@ struct AskScreen: View {
     }
 
     var body: some View {
-        Group {
+        // A task on an empty view never starts, so the stack is always there.
+        VStack(alignment: .leading, spacing: 0) {
             if let sessions {
                 if let detail = sessions.ask.detail {
                     AskPage(
@@ -25,6 +26,7 @@ struct AskScreen: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .task {
             let store = app.services.store
             let sessions = Sessions(
@@ -52,8 +54,7 @@ private struct AskPage: View {
             MeetingBar(detail: detail, recording: recording)
             AskColumns(scale: scale) {
                 TranscriptColumn(
-                    segments: detail.segments, drafts: drafts, isRecording: recording != nil,
-                    corrections: corrections, source: $source)
+                    segments: detail.segments, recording: recording, corrections: corrections, source: $source)
                 AskColumn(detail: detail, recording: recording, ask: ask) { atMs, id in
                     corrections.clear()
                     // A transcript written again from the audio has new IDs, but the time still holds.
@@ -63,10 +64,6 @@ private struct AskPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var drafts: [HeardSegment] {
-        (recording.map { Array($0.drafts.values) } ?? []).sorted { $0.startMs < $1.startMs }
     }
 }
 
@@ -79,6 +76,16 @@ private struct AskColumns: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
     }
+
+    // Without these, SwiftUI places both columns again each time it asks about alignment.
+    func explicitAlignment(
+        of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews,
+        cache: inout ()
+    ) -> CGFloat? { nil }
+    func explicitAlignment(
+        of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews,
+        cache: inout ()
+    ) -> CGFloat? { nil }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard subviews.count == 2 else { return }

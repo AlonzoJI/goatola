@@ -45,6 +45,11 @@ final class AppSettings {
     var showsDeclined: Bool { didSet { defaults.set(showsDeclined, forKey: "showsDeclined") } }
     var showsWithoutGuests: Bool { didSet { defaults.set(showsWithoutGuests, forKey: "showsWithoutGuests") } }
 
+    var offersToWatch: Bool { didSet { defaults.set(offersToWatch, forKey: "offersToWatch") } }
+    /// How long audio and screens stay after a meeting.
+    var keepDays: Int { didSet { defaults.set(keepDays, forKey: "keepDays") } }
+    static let usualKeepDays = 7
+
     var hasFinishedSetup: Bool { didSet { defaults.set(hasFinishedSetup, forKey: "hasFinishedSetup") } }
 
     private let defaults: UserDefaults
@@ -61,6 +66,10 @@ final class AppSettings {
         showsAllDay = defaults.bool(forKey: "showsAllDay")
         showsDeclined = defaults.bool(forKey: "showsDeclined")
         showsWithoutGuests = defaults.bool(forKey: "showsWithoutGuests")
+        offersToWatch = defaults.object(forKey: "offersToWatch") as? Bool ?? true
+        // A missing or broken number must never delete recordings early.
+        let days = defaults.integer(forKey: "keepDays")
+        keepDays = days > 0 ? days : Self.usualKeepDays
         hasFinishedSetup = defaults.bool(forKey: "hasFinishedSetup")
     }
 

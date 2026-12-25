@@ -13,7 +13,7 @@ struct MainWindow: View {
                 link("Templates", .templates)
                 SettingsLink { Text("Settings").textStyle(.navigation).foregroundStyle(.look(.gray)) }
                 Spacer()
-                if let recording = app.recording, app.page != .live {
+                if let recording = app.recording, app.page != .live, app.page != .ask(meetingID: recording.id) {
                     Button("Recording \(recording.meeting.title)") { app.page = .live }
                         .buttonStyle(.look(.main, size: .regular)).lineLimit(1)
                 }

@@ -6,47 +6,62 @@ import SwiftUI
 /// Every line that was heard. Selecting some lists the words that were probably misheard.
 struct TranscriptColumn: View {
     let segments: [Segment]
-    let drafts: [HeardSegment]
-    let isRecording: Bool
+    /// Set while this meeting records.
+    let recording: Recording?
     @Bindable var corrections: CorrectionSession
     /// The line an answer came from.
     @Binding var source: Segment.ID?
     @State private var frames = RowFrames()
     @FocusState private var isFocused: Bool
+    /// The end stays in view until someone scrolls up to read.
+    @State private var followsEnd = true
     @LookScale private var scale
 
     /// Not observed, because only a drag reads it.
     private final class RowFrames { var rows: [Segment.ID: CGRect] = [:] }
     private nonisolated static let space = "transcript"
     private static let panelScrollID = "corrections"
+    private static let endScrollID = "end"
 
     static func name(_ source: AudioSource) -> String { source == .mic ? "You" : "Guest" }
 
+    private var isRecording: Bool { recording != nil }
+
     var body: some View {
+        // Worked out once, because a long meeting has thousands of lines.
+        let panelID = panelID
+        let lastFix = corrections.lastFix
         ScrollViewReader { scroll in
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                LazyVStack(alignment: .leading, spacing: 16) {
                     ForEach(segments) { segment in
                         line(segment)
                         if segment.id == panelID { indented { panel }.id(Self.panelScrollID) }
-                        if let fix = corrections.lastFix, fix.anchor == segment.id { indented { undo(fix) } }
+                        if let fix = lastFix, fix.anchor == segment.id { indented { undo(fix) } }
                     }
-                    ForEach(drafts, id: \.source) { draft in
-                        SpokenLine(source: draft.source) {
-                            Text(verbatim: draft.text).textStyle(.transcript).foregroundStyle(.look(.gray))
-                        }
-                    }
-                    if segments.isEmpty, drafts.isEmpty {
-                        Text(isRecording ? "Words show up here as people talk." : "Nothing was heard in this meeting.")
+                    if let recording {
+                        DraftLines(recording: recording, isFirst: segments.isEmpty)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in followEnd(scroll) }
+                    } else if segments.isEmpty {
+                        Text("Nothing was heard in this meeting.")
                             .textStyle(.transcript).foregroundStyle(.look(.gray))
                     }
+                    Color.clear.frame(height: 1).id(Self.endScrollID).accessibilityHidden(true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .coordinateSpace(.named(Self.space))
             }
             .defaultScrollAnchor(.bottom, for: .initialOffset)
-            // New lines keep the end in view, unless a line is picked. Then the page stays put.
-            .defaultScrollAnchor(corrections.selection.isEmpty && source == nil ? .bottom : .top, for: .sizeChanges)
+            .onScrollGeometryChange(for: Shown.self) {
+                Shown(top: $0.visibleRect.minY, bottom: $0.visibleRect.maxY, height: $0.contentSize.height)
+            } action: { old, new in
+                if new.bottom >= new.height - 60 {
+                    followsEnd = true
+                } else if new.height == old.height, new.top < old.top {
+                    followsEnd = false
+                }
+            }
+            .onChange(of: segments.last?.id) { followEnd(scroll) }
             .scrollIndicators(.automatic)
             .focusable()
             .focused($isFocused)
@@ -82,6 +97,15 @@ struct TranscriptColumn: View {
                 Rectangle().fill(.look(.ink)).frame(width: 2).offset(x: -14).accessibilityHidden(true)
             }
         }
+    }
+
+    /// The part of the transcript on screen.
+    private struct Shown: Equatable { var top, bottom, height: CGFloat }
+
+    /// New lines keep the end in view, unless a line is picked. Then the page stays put.
+    private func followEnd(_ scroll: ScrollViewProxy) {
+        guard isRecording, followsEnd, corrections.selection.isEmpty, source == nil else { return }
+        scroll.scrollTo(Self.endScrollID, anchor: .bottom)
     }
 
     private func line(_ segment: Segment) -> some View {
@@ -128,7 +152,10 @@ struct TranscriptColumn: View {
 
     // MARK: Corrections
 
-    private var panelID: Segment.ID? { segments.last { corrections.selection.contains($0.id) }?.id }
+    private var panelID: Segment.ID? {
+        let selection = corrections.selection
+        return selection.isEmpty ? nil : segments.last { selection.contains($0.id) }?.id
+    }
 
     /// Changes when the panel has something new to show.
     private var panelStep: Int {
@@ -177,6 +204,27 @@ struct TranscriptColumn: View {
             Text(fix.edits.count == 1 ? "Changed 1 line." : "Changed \(fix.edits.count) lines.")
                 .textStyle(.body).foregroundStyle(.look(.gray))
             Button("Undo") { Task { await corrections.undo() } }.buttonStyle(.look(.quiet, size: .regular))
+        }
+    }
+}
+
+/// The words being heard now. They change every second, so they have a view to themselves.
+private struct DraftLines: View {
+    let recording: Recording
+    /// Nothing has been saved above them yet.
+    let isFirst: Bool
+
+    var body: some View {
+        let drafts = recording.drafts.values.sorted { $0.startMs < $1.startMs }
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(drafts, id: \.source) { draft in
+                SpokenLine(source: draft.source) {
+                    Text(verbatim: draft.text).textStyle(.transcript).foregroundStyle(.look(.gray))
+                }
+            }
+            if isFirst, drafts.isEmpty {
+                Text("Words show up here as people talk.").textStyle(.transcript).foregroundStyle(.look(.gray))
+            }
         }
     }
 }

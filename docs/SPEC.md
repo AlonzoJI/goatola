@@ -374,15 +374,16 @@ Build the audio package first because it is the only part that could stop the pr
 
 ### Build status
 
-As of December 24, 2026, stages 0 to 4 are in `main`. Stage 5 connects what is left and stage 6 adds the import and templates.
+As of December 24, 2026, stages 0 to 5 are in `main`. Stage 6 adds the import and templates.
 
+- **Built in stage 5.** Settings saves how long to keep recordings and whether to offer to watch a window, and the daily cleanup follows it. A finished note can go in a folder, a new one or an existing one. Quitting during a recording asks first, and failed saves are tried again before Goatola quits. Ask and the corrector come from `Services`.
+- **Fixed in stage 5.** Transcript and Ask opened blank. It now loads, follows new lines until you scroll up and stays smooth in a two hour meeting. Opening Goatola always shows its window.
+- **Still to check with real use.** Real calls, permission prompts, AirPods, calendar reminders and replies from each real model.
 - **Built in stage 4.** The finished Today, Library, popover, calendar setup, live meeting, finished note and Settings screens, along with search, playback, note editing, Ask and transcript corrections.
 - **Not built yet.** Templates only lists their names. Editing them, suggested changes and the Granola import come in stage 6.
-- **Shown but switched off.** In Settings, how long to keep recordings and the offer to watch a window cannot be changed yet, because `AppSettings` has no place to save them. Recordings are kept for 7 days until then.
-- **For stage 5.** Add those two settings and pass the saved number of days to the daily cleanup in `AppModel.swift`, which is fixed at 7. Move Ask and the corrector from `App/Screens/Ask/AskModels.swift` into `Services`.
 - **Change from the stage 3 prompt.** The app was tested on the fakes, then switched to all the real packages at once instead of one at a time.
 - **Package changes in stage 3.** GoatolaKit and GoatolaAudio have a mic test. Headlines in GoatolaLook no longer cut off the bottoms of letters.
-- **For any stage.** Screens share state through `App/Shared`. Opening the app with `--sample` shows made-up meetings.
+- **For any stage.** Screens share state through `App/Shared`. Opening the app with `--sample` shows made-up meetings. `--long` records into a real library in a temporary folder, starting two hours in. Both work only in debug builds.
 
 ### Prompts
 

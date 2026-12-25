@@ -59,9 +59,9 @@ extension SQLiteMeetingStore {
 
     /// Cleans up now and then once a day until the task is cancelled. Start it at launch.
     /// `keepDays` is read each time, so a change in Settings counts from the next day.
-    public func cleanUpDaily(keepDays: @escaping @Sendable () -> Int) async {
+    public func cleanUpDaily(keepDays: @escaping @Sendable () async -> Int) async {
         while !Task.isCancelled {
-            _ = try? await cleanUp(now: .now, keepDays: keepDays())
+            _ = try? await cleanUp(now: .now, keepDays: await keepDays())
             // This clock keeps counting while the Mac sleeps.
             try? await Task.sleep(for: .seconds(86_400), clock: .continuous)
         }

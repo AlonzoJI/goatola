@@ -6,6 +6,7 @@ import SwiftUI
 struct WatchedScreens: View {
     let recording: Recording
     let isShort: Bool
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         VStack(alignment: .leading, spacing: isShort ? 6 : 14) {
@@ -36,11 +37,13 @@ struct WatchedScreens: View {
                         stopButton
                     }
                 }
-            } else {
+            } else if app.settings.offersToWatch || !recording.screens.isEmpty {
                 HStack(spacing: 20) {
                     if !recording.screens.isEmpty { count }
-                    Button("Watch a window") { Task { await recording.watchWindow() } }
-                        .buttonStyle(UnderlinedButtonStyle()).fixedSize()
+                    if app.settings.offersToWatch {
+                        Button("Watch a window") { Task { await recording.watchWindow() } }
+                            .buttonStyle(UnderlinedButtonStyle()).fixedSize()
+                    }
                 }
             }
         }

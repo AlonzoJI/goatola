@@ -58,7 +58,7 @@ struct NoteScreen: View {
     private func watch() async {
         let store = app.services.store
         let id = meetingID
-        let draft = self.draft ?? NoteDraft { try await store.saveEditedNote($0, for: id) }
+        let draft = self.draft ?? app.draft(for: id)
         self.draft = draft
         do {
             for try await new in store.watchDetail(id) {
@@ -88,6 +88,7 @@ struct NoteScreen: View {
             Button { Task { await draft.finishEditing() } } label: { link("Done", .ink) }
                 .keyboardShortcut(.cancelAction)
         } else {
+            FolderMenu(meetingID: meetingID, folder: detail.folder)
             if !detail.segments.isEmpty {
                 Button { app.page = .ask(meetingID: meetingID) } label: { link("Transcript and Ask", .gray) }
             }
@@ -247,7 +248,7 @@ struct NoteScreen: View {
         case nil: break
         }
         return switch status {
-        case .recording: "Recording now."
+        case .recording: app.recording?.id == meetingID ? "Recording now." : "The transcript is not finished yet."
         case .interrupted: "Goatola closed while this was recording. What it heard is safe."
         case .transcribing: "The transcript is not finished yet."
         case .transcribed: "The transcript is ready."
@@ -259,10 +260,12 @@ struct NoteScreen: View {
     @ViewBuilder private func retry(_ status: MeetingStatus) -> some View {
         switch status {
         case .interrupted: Button("Finish the transcript") { Task { await app.finisher.transcribe(meetingID, thenWrite: false) } }
-        case .transcribing: Button("Try again") { Task { await app.finisher.transcribe(meetingID, thenWrite: true) } }
+        // A full disk can keep the library from hearing that the recording stopped.
+        case .recording where app.recording?.id == meetingID: EmptyView()
+        case .transcribing, .recording: Button("Try again") { Task { await app.finisher.transcribe(meetingID, thenWrite: true) } }
         case .transcribed: Button("Write the note") { Task { await app.finisher.write(meetingID) } }
         case .writing, .noteFailed: Button("Try again") { Task { await app.finisher.write(meetingID) } }
-        case .recording, .finished: EmptyView()
+        case .finished: EmptyView()
         }
     }
 }

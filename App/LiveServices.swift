@@ -1,4 +1,5 @@
 import Foundation
+import GoatolaAsk
 import GoatolaAudio
 import GoatolaCalendar
 import GoatolaKit
@@ -22,7 +23,15 @@ enum LiveServices {
             store: store, folder: store.folder, recorder: CaptureRecorder(), watcher: ScreenWatcher(),
             calendar: GoogleCalendarReader(signIn: signIn), signIn: signIn, keys: keychain,
             exporter: ObsidianExporter(),
-            writer: { NoteWriters.writer(for: $0, keys: keychain, compatibleAddress: $1) })
+            writer: { NoteWriters.writer(for: $0, keys: keychain, compatibleAddress: $1) },
+            asker: { provider, model, address in
+                AskModel(provider: provider, model: model, keys: keychain, compatibleAddress: address)
+                    .map { MeetingAskAgent(model: $0) }
+            },
+            corrector: { provider, model, address in
+                AskModel(provider: provider, model: model, keys: keychain, compatibleAddress: address)
+                    .map { ModelTranscriptCorrector(model: $0) }
+            })
     }
 
     static func words(for error: any Error) -> String {

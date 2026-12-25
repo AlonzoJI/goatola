@@ -6,19 +6,6 @@ struct SettingsScreen: View {
     @Environment(AppModel.self) private var app
     @LookScale private var scale
     @State private var width: CGFloat = 1_160
-    @State private var sampleKeepDays = RecordingSettings.usualDays
-    @State private var sampleOffersToWatch = true
-
-    /// AppSettings has no place for these two yet. Until it does, only the sample can change them.
-    private var isSample: Bool {
-        #if DEBUG
-        app.services.store is FakeMeetingStore
-        #else
-        false
-        #endif
-    }
-    private var keepDays: Binding<Int>? { isSample ? $sampleKeepDays : nil }
-    private var offersToWatch: Binding<Bool>? { isSample ? $sampleOffersToWatch : nil }
 
     var body: some View {
         ScrollView {
@@ -59,7 +46,7 @@ struct SettingsScreen: View {
                 section("Obsidian") { obsidian }
                 section("Appearance") { appearance }
                 section("Screen") { screen }
-                RecordingSettings(keepDays: keepDays)
+                RecordingSettings()
                 section("Permissions") { PermissionSettings() }
             }
             .frame(maxWidth: isWide ? 488 : 640, alignment: .leading)
@@ -114,8 +101,8 @@ struct SettingsScreen: View {
     }
 
     private var screen: some View {
-        Toggle(isOn: offersToWatch ?? .constant(true)) { Text("Offer to watch a window when I record").textStyle(.control) }
-            .disabled(offersToWatch == nil)
+        @Bindable var settings = app.settings
+        return Toggle(isOn: $settings.offersToWatch) { Text("Offer to watch a window when I record").textStyle(.control) }
     }
 
     private var calendar: some View {

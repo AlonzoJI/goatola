@@ -29,17 +29,29 @@ final class Finisher {
         self.settings = settings
     }
 
+    /// False when something typed is still only in memory.
+    func saveEverything() async -> Bool {
+        for recording in unsaved.values { try? await recording.saveEverything() }
+        return !hasUnsavedWork
+    }
+
+    var hasUnsavedWork: Bool { unsaved.values.contains(where: \.hasUnsavedWork) }
+
+    /// Holds on to a recording that has stopped until everything in it is saved.
+    func keep(_ recording: Recording) { unsaved[recording.id] = recording }
+
     // MARK: Transcript
 
     /// Call after `Recording.stop()`.
     func finish(_ recording: Recording) async {
         let id = recording.id
         work[id] = .transcribing
-        unsaved[id] = recording
+        keep(recording)
         await recording.heardEverything()
         work[id] = nil
         if recording.needsTranscript { return await transcribe(id, thenWrite: true) }
         do {
+            try await recording.saveEverything()
             try await editor.change(id) { $0.status = .transcribed }
         } catch {
             failures[id] = Self.saveFailure
@@ -54,6 +66,7 @@ final class Finisher {
         work[id] = .transcribing
         failures[id] = nil
         do {
+            try await unsaved[id]?.saveEverything()
             guard let detail = try await services.store.detail(id) else { throw StoreError.notFound(id) }
             var heard: [HeardSegment] = []
             do {
@@ -99,7 +112,7 @@ final class Finisher {
         let provider = settings.provider
         let model = settings.model(for: provider)
         do {
-            try await unsaved[id]?.saveNotesNow()
+            try await unsaved[id]?.saveEverything()
             unsaved[id] = nil
             guard let detail = try await services.store.detail(id) else { throw StoreError.notFound(id) }
             guard let writer = services.writer(provider, settings.compatibleURL) else { throw Problem.noAddress }

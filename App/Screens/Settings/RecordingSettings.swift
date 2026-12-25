@@ -4,9 +4,6 @@ import SwiftUI
 
 /// How long audio and screens stay. A shorter time names what it deletes before anything goes.
 struct RecordingSettings: View {
-    /// Nil while the daily cleanup can't be told a different number, so the screen never promises one.
-    let keepDays: Binding<Int>?
-
     @Environment(AppModel.self) private var app
     @State private var choice: Int?
     /// Meetings that would lose their audio and screens. Nil until they are counted.
@@ -14,10 +11,9 @@ struct RecordingSettings: View {
     @State private var problem: String?
     @State private var isDeleting = false
 
-    static let usualDays = 7
     private static let choices = [1, 3, 7, 14, 30]
 
-    private var days: Int { keepDays?.wrappedValue ?? Self.usualDays }
+    private var days: Int { app.settings.keepDays }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -30,7 +26,7 @@ struct RecordingSettings: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if choice == nil {
                     Button("Change") { choice = days }
-                        .buttonStyle(.look(.quiet, size: .regular)).disabled(keepDays == nil)
+                        .buttonStyle(.look(.quiet, size: .regular))
                         .accessibilityLabel("Change how long recordings are kept")
                 }
             }
@@ -81,7 +77,7 @@ struct RecordingSettings: View {
         isDeleting = true
         defer { isDeleting = false }
         let expected = losing ?? []
-        keepDays?.wrappedValue = choice
+        app.settings.keepDays = choice
         let cleaned = expected.isEmpty ? [] : try? await app.services.store.cleanUp(now: .now, keepDays: choice)
         self.choice = nil
         if (cleaned?.count ?? 0) < expected.count {

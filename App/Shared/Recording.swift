@@ -59,6 +59,9 @@ final class Recording: Identifiable {
     private(set) var notesAreUnsaved = false
 
     let time = RecordingTime()
+    private let sources: Set<AudioSource>
+    /// Tracks that saved again after the disk was full.
+    private var savingAgain: Set<AudioSource> = []
     /// Set when words may be missing, so the transcript is written again from the audio.
     private(set) var needsTranscript = false
 
@@ -66,17 +69,22 @@ final class Recording: Identifiable {
     private let services: Services
     private let editor: MeetingEditor
     private var rawNotes = RawNotes()
+    /// Changes to the meeting that the library did not take, oldest first.
+    private var unsavedChanges: [@Sendable (inout Meeting) -> Void] = []
+    private var unsavedGuests: [Guest]?
     private var savingNotes: Task<Void, Never>?
     private var hearing: Task<Void, Never>?
     private var watching: Task<Void, Never>?
 
     private init(
-        _ meeting: Meeting, guests: [Guest], template: TemplateVersion?, services: Services, editor: MeetingEditor
+        _ meeting: Meeting, guests: [Guest], template: TemplateVersion?, sources: Set<AudioSource>, services: Services,
+        editor: MeetingEditor
     ) {
         id = meeting.id
         self.meeting = meeting
         self.guests = guests
         self.template = template
+        self.sources = sources
         self.services = services
         self.editor = editor
     }
@@ -100,7 +108,8 @@ final class Recording: Identifiable {
             let stream = try await services.recorder.start(
                 RecordingRequest(meetingID: id, folder: folder, sources: sources))
             let recording = Recording(
-                meeting, guests: event?.guests ?? [], template: template, services: services, editor: editor)
+                meeting, guests: event?.guests ?? [], template: template, sources: sources, services: services,
+                editor: editor)
             recording.hearing = Task { for await event in stream { await recording.handle(event) } }
             return recording
         } catch {
@@ -118,6 +127,12 @@ final class Recording: Identifiable {
             levels[source] = rms
             lostTracks.remove(source)
             if source == .mic { problems.remove(.micDenied) }
+            if problems.contains(.diskFull) {
+                savingAgain.insert(source)
+                // One track can save silence on a full disk, so it takes both to say there is room again.
+                if savingAgain.isSuperset(of: sources) { problems.remove(.diskFull) }
+            }
+            if !unsavedChanges.isEmpty { await change { _ in } }
         case .segment(let heard) where !heard.isFinal:
             drafts[heard.source] = heard.text.isEmpty ? nil : heard
         case .segment(let heard):
@@ -125,6 +140,7 @@ final class Recording: Identifiable {
             guard !heard.text.isEmpty else { return }
             do {
                 segments.append(try await services.store.append(heard, to: id))
+                clearSaveFailure()
             } catch {
                 needsTranscript = true
                 problems.insert(.saveFailed)
@@ -133,6 +149,7 @@ final class Recording: Identifiable {
             if let source { lostTracks.insert(source) }
         case .error(let code, _):
             problems.insert(code)
+            if code == .diskFull { savingAgain = [] }
             if code == .modelUnavailable { needsTranscript = true }
         }
     }
@@ -211,11 +228,33 @@ final class Recording: Identifiable {
     }
 
     private func change(guests: [Guest]? = nil, _ body: @escaping @Sendable (inout Meeting) -> Void) async {
-        do { meeting = try await editor.change(id, guests: guests, body) } catch {
-            // The screen should still show what is true now.
+        let bodies = unsavedChanges + [body]
+        let guests = guests ?? unsavedGuests
+        unsavedChanges = []
+        unsavedGuests = nil
+        do {
+            meeting = try await editor.change(id, guests: guests) { meeting in for body in bodies { body(&meeting) } }
+            clearSaveFailure()
+        } catch {
+            // The screen should still show what is true now, and the next try saves all of it.
             body(&meeting)
+            unsavedChanges = bodies + unsavedChanges
+            unsavedGuests = unsavedGuests ?? guests
             problems.insert(.saveFailed)
         }
+    }
+
+    private func clearSaveFailure() {
+        if !notesAreUnsaved, unsavedChanges.isEmpty { problems.remove(.saveFailed) }
+    }
+
+    var hasUnsavedWork: Bool { notesAreUnsaved || !unsavedChanges.isEmpty }
+
+    /// Saves the notes, the title and anything else the library did not take before.
+    func saveEverything() async throws {
+        if !unsavedChanges.isEmpty { await change { _ in } }
+        try await saveNotesNow()
+        if !unsavedChanges.isEmpty { throw RecorderFailure.code(.saveFailed) }
     }
 
     // MARK: Rough notes
@@ -240,7 +279,7 @@ final class Recording: Identifiable {
         do {
             try await services.store.saveRawNotes(rawNotes, for: id)
             notesAreUnsaved = text != notesText
-            problems.remove(.saveFailed)
+            clearSaveFailure()
         } catch {
             problems.insert(.saveFailed)
             throw error

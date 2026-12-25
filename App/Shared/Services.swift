@@ -16,4 +16,7 @@ struct Services: Sendable {
     var exporter: any MarkdownExporter
     /// Returns nil only when another model has no address yet.
     var writer: @Sendable (_ provider: ModelProvider, _ address: URL?) -> (any NoteWriter)?
+    /// Nil only when another model has no address yet, as above.
+    var asker: @Sendable (_ provider: ModelProvider, _ model: String, _ address: URL?) -> (any AskAgent)?
+    var corrector: @Sendable (_ provider: ModelProvider, _ model: String, _ address: URL?) -> (any TranscriptCorrector)?
 }

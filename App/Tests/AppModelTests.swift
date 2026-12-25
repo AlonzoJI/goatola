@@ -2,6 +2,7 @@ import Foundation
 import GoatolaCalendar
 import GoatolaKit
 import GoatolaStore
+import SQLite3
 import Synchronization
 import Testing
 
@@ -22,7 +23,8 @@ struct AppModelTests {
         services = Services(
             store: store, folder: folder, recorder: recorder, watcher: FakeWindowWatcher(), calendar: calendar,
             signIn: GoogleSignIn(secrets: NoSecrets()), keys: FakeKeyStore(), exporter: FakeMarkdownExporter(),
-            writer: { [writer] _, _ in writer })
+            writer: { [writer] _, _ in writer }, asker: { _, _, _ in FakeAskAgent() },
+            corrector: { _, _, _ in FakeTranscriptCorrector() })
         settings = AppSettings(try #require(UserDefaults(suiteName: "goatola-\(UUID().uuidString)")))
         app = AppModel(services: services, settings: settings)
     }
@@ -206,6 +208,126 @@ struct AppModelTests {
             audioPath: services.folder.recording(for: id).path(percentEncoded: false))
     }
 
+    // MARK: Quitting and a full disk
+
+    @Test func quittingWaitsForAStopThatIsAlreadyUnderWay() async throws {
+        await app.record()
+        recorder.stopSlowly()
+        async let pressed: Void = app.stopRecording()
+        #expect(await eventually { app.recording?.isStopping == true })
+        #expect(await app.prepareToQuit())
+        #expect(app.recording == nil)
+        #expect(recorder.finishedStops == 1)
+        await pressed
+    }
+
+    @Test func quittingLeavesTheNoteForTheNextLaunch() async throws {
+        await app.record()
+        let recording = try #require(app.recording)
+        recording.notesText = "typed just before quitting"
+        #expect(await app.prepareToQuit())
+        let saved = try await detail(recording.id)
+        #expect(saved.meeting.status == .transcribing)
+        #expect(saved.notes?.raw.lines.map(\.text) == ["typed just before quitting"])
+        #expect(writer.requests.isEmpty)
+        app.stayOpen()
+        #expect(await status(recording.id, becomes: .finished))
+    }
+
+    @Test func nothingIsLostWhileTheLibraryCannotSave() async throws {
+        await app.record()
+        let recording = try #require(app.recording)
+        try await store.setFull(true)
+        recording.notesText = "typed on a full disk"
+        await recording.rename("Renamed on a full disk")
+        #expect(recording.problems.contains(.saveFailed))
+        #expect(recording.meeting.title == "Renamed on a full disk")
+        await app.stopRecording()
+        #expect(await eventually { app.finisher.failures[recording.id] != nil })
+        #expect(app.hasUnsavedWork)
+        #expect(await app.prepareToQuit() == false)
+
+        try await store.setFull(false)
+        await app.finisher.transcribe(recording.id, thenWrite: true)
+        #expect(await status(recording.id, becomes: .finished))
+        let saved = try await detail(recording.id)
+        #expect(saved.meeting.title == "Renamed on a full disk")
+        #expect(saved.notes?.raw.lines.map(\.text) == ["typed on a full disk"])
+        #expect(!app.hasUnsavedWork)
+    }
+
+    @Test func theFullDiskWarningEndsWhenBothTracksSaveAgain() async throws {
+        await app.record()
+        let recording = try #require(app.recording)
+        recorder.send(.error(.diskFull))
+        recorder.send(.level(source: .system, rms: 0))
+        recorder.send(.level(source: .system, rms: 0.1))
+        #expect(await eventually { recording.levels[.system] == 0.1 })
+        #expect(recording.problems.contains(.diskFull))
+        recorder.send(.level(source: .mic, rms: 0.1))
+        #expect(await eventually { !recording.problems.contains(.diskFull) })
+    }
+
+    @Test func editsThatCouldNotBeSavedAreThereWhenThePageOpensAgain() async throws {
+        try await store.save(meeting("edited", .finished), guests: nil)
+        let note = NoteDocument(summary: "First.", blocks: [])
+        try await store.saveEnhancedNote(note, provider: .openAI, model: "m", for: "edited")
+        let draft = app.draft(for: "edited")
+        draft.show(note)
+        try await store.setFull(true)
+        draft.change { $0.summary = "Second." }
+        #expect(await app.prepareToQuit() == false)
+        #expect(app.draft(for: "edited") === draft)
+        try await store.setFull(false)
+        #expect(await app.prepareToQuit())
+        #expect(try await detail("edited").notes?.edited?.summary == "Second.")
+    }
+
+    // MARK: Settings and folders
+
+    @Test func newSettingsAreKept() throws {
+        let name = "goatola-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let first = AppSettings(defaults)
+        #expect(first.keepDays == 7)
+        #expect(first.offersToWatch)
+        first.keepDays = 30
+        first.offersToWatch = false
+        #expect(AppSettings(defaults).keepDays == 30)
+        #expect(!AppSettings(defaults).offersToWatch)
+        defaults.set(-3, forKey: "keepDays")
+        #expect(AppSettings(defaults).keepDays == 7)
+    }
+
+    @Test(arguments: [(3, false), (14, true)]) func theDailyCleanupUsesTheSavedNumberOfDays(days: Int, keepsAudio: Bool) async throws {
+        var old = meeting("ten-days", .finished)
+        old.startedAt = .now.addingTimeInterval(-10 * 86_400)
+        try await store.save(old, guests: nil)
+        try await store.save(meeting("new", .finished), guests: nil)
+        settings.keepDays = days
+        app.start()
+        if keepsAudio {
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(try await detail("ten-days").meeting.audioPath != nil)
+        } else {
+            #expect(await eventually { try await self.store.detail("ten-days")?.meeting.audioPath == nil })
+        }
+        #expect(try await detail("new").meeting.audioPath != nil)
+    }
+
+    @Test func aMeetingMovesBetweenFolders() async throws {
+        try await store.save(meeting("one", .finished), guests: nil)
+        try await store.save(meeting("two", .finished), guests: nil)
+        await app.move("one", toFolderNamed: " Interviews ")
+        await app.move("two", toFolderNamed: "interviews")
+        #expect(try await store.folders().map(\.name) == ["Interviews"])
+        #expect(try await detail("two").folder?.name == "Interviews")
+        await app.move("one", to: nil)
+        #expect(try await detail("one").folder == nil)
+        await app.move("one", toFolderNamed: "  ")
+        #expect(try await store.folders().count == 1)
+    }
+
     // MARK: Calendar
 
     @Test func aReminderFillsInTheMeetingAndTheLastChoice() async throws {
@@ -277,6 +399,26 @@ private func eventually(_ condition: () async throws -> Bool) async -> Bool {
     return false
 }
 
+extension SQLiteMeetingStore {
+    /// Makes every save fail the way a full disk does, without filling one.
+    fileprivate func setFull(_ isFull: Bool) async throws {
+        var db: OpaquePointer?
+        defer { sqlite3_close(db) }
+        try #require(sqlite3_open(folder.database.path, &db) == SQLITE_OK)
+        sqlite3_busy_timeout(db, 5_000)
+        for table in ["meetings", "notes", "segments"] {
+            for action in ["INSERT", "UPDATE"] {
+                let name = "full_\(table)_\(action)"
+                let sql =
+                    isFull
+                    ? "CREATE TRIGGER \(name) BEFORE \(action) ON \(table) BEGIN SELECT RAISE(ABORT, 'full'); END"
+                    : "DROP TRIGGER \(name)"
+                try #require(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK)
+            }
+        }
+    }
+}
+
 private struct NoSecrets: SecretStore {
     func secret(_ name: Secret) -> Data? { nil }
     func setSecret(_ value: Data, for name: Secret) {}
@@ -311,12 +453,16 @@ private final class TestRecorder: MeetingRecorder {
         var holdsLastWords = false
         var files: [RecorderEvent] = []
         var filesError: (any Error)?
+        var stopsSlowly = false
+        var finishedStops = 0
     }
 
     private let state = Mutex(State())
 
     var starts: Int { state.withLock { $0.starts } }
     func send(_ event: RecorderEvent) { state.withLock { _ = $0.stream?.yield(event) } }
+    func stopSlowly() { state.withLock { $0.stopsSlowly = true } }
+    var finishedStops: Int { state.withLock { $0.finishedStops } }
     func holdLastWords() { state.withLock { $0.holdsLastWords = true } }
     func endStream() { state.withLock { $0.stream?.finish() } }
     func refuseToStart(_ failure: RecorderFailure) { state.withLock { $0.refusal = failure } }
@@ -341,7 +487,11 @@ private final class TestRecorder: MeetingRecorder {
     func resume() async throws {}
 
     func stop() async throws -> Int {
-        state.withLock { if !$0.holdsLastWords { $0.stream?.finish() } }
+        if state.withLock({ $0.stopsSlowly }) { try await Task.sleep(for: .milliseconds(400)) }
+        state.withLock {
+            $0.finishedStops += 1
+            if !$0.holdsLastWords { $0.stream?.finish() }
+        }
         return 10_000
     }
 
