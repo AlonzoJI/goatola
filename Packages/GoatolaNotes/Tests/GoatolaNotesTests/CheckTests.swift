@@ -70,6 +70,31 @@ import Testing
         #expect(note.blocks.map(\.text) == ["two  words "])
     }
 
+    /// The sample's transcript with nothing typed and one added line.
+    private func added(_ text: String, cites segments: [Int], dropping: Bool = false) throws -> [NoteBlock] {
+        var request = request()
+        request.raw = RawNotes()
+        let ok = #"{"author":"ai","kind":"line","text":"Talked about the case.","segments":[1]}"#
+        let line = #"{"author":"ai","kind":"line","text":"\#(text)","segments":\#(segments)}"#
+        return try NoteReply(text: #"{"summary":"","blocks":[\#(ok),\#(line)]}"#)
+            .document(for: request, dropsUnsupported: dropping).blocks
+    }
+
+    @Test(arguments: [
+        ("Parents cook about twelve nights a week and will pay $400.", 36), ("The offer from Acme was rejected on March 3.", 1),
+        ("Heard that Dana Whitfield said no.", 1),
+    ])
+    func anAddedLineNeedsItsNumbersAndNamesInTheSource(text: String, line: Int) throws {
+        #expect(throws: ReplyProblem.self) { try added(text, cites: [line]) }
+        #expect(try added(text, cites: [line], dropping: true).map(\.text) == ["Talked about the case."])
+    }
+
+    @Test func aLineThatCitesEverythingIsRejected() throws {
+        #expect(throws: ReplyProblem.self) { try added("Anything.", cites: Array(1...108)) }
+        #expect(try added("Anything.", cites: Array(1...108), dropping: true).count == 1)
+        #expect(try added("Anything.", cites: [1, 2]).count == 2)
+    }
+
     @Test func anEmptyNoteIsOnlyBelievedWhenLittleWasSaid() throws {
         let empty = #"{"summary":"","blocks":[]}"#
         var request = request()
