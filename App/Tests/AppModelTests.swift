@@ -226,6 +226,11 @@ struct AppModelTests {
         app.start()
         #expect(await eventually { app.finisher.failures["cut-off"] != nil })
         #expect(try await detail("cut-off").meeting.status == .interrupted)
+        // The screen offers Setup until the next try.
+        #expect(app.finisher.needsSpeechModel == ["cut-off"])
+        recorder.failFiles(CocoaError(.fileReadUnknown))
+        await app.finisher.transcribe("cut-off", thenWrite: false)
+        #expect(app.finisher.needsSpeechModel.isEmpty)
     }
 
     private func meeting(_ id: String, _ status: MeetingStatus) -> Meeting {
@@ -326,6 +331,37 @@ struct AppModelTests {
     }
 
     // MARK: Settings and folders
+
+    @Test func aKeyIsOnlySentToTheHostItWasSavedFor() throws {
+        func sent() throws -> String? {
+            try AddressKeys(keys: services.keys, address: settings.compatibleURL, savedFor: settings.compatibleKeyOrigin)
+                .key(for: .compatible)
+        }
+        #expect(throws: KeyProblem.self) { try app.saveKey("made-up", for: .compatible) }
+        settings.compatibleAddress = "https://one.example/v1"
+        #expect(try sent() == nil)
+        try app.saveKey("made-up", for: .compatible)
+        #expect(try sent() == "made-up")
+        settings.compatibleAddress = "https://ONE.example:443/v2/chat/completions"
+        #expect(try sent() == "made-up")
+        for other in ["https://two.example/v1", "http://one.example/v1", "https://one.example:8443/v1", "https://one.example.two.example"] {
+            settings.compatibleAddress = other
+            #expect(try sent() == nil)
+            #expect(try !app.savedKeys().contains(.compatible))
+            #expect(try app.otherKeyHost() == "one.example")
+        }
+        try app.saveKey("also-made-up", for: .compatible)
+        #expect(try sent() == "also-made-up")
+        #expect(try app.otherKeyHost() == nil)
+    }
+
+    @Test func aKeyFromBeforeBelongsToTheAddressInUseOnce() throws {
+        let defaults = try #require(UserDefaults(suiteName: "goatola-\(UUID().uuidString)"))
+        defaults.set("https://one.example/v1", forKey: "compatibleAddress")
+        #expect(AppSettings(defaults).compatibleKeyOrigin == "https://one.example:443")
+        defaults.set("https://two.example/v1", forKey: "compatibleAddress")
+        #expect(AppSettings(defaults).compatibleKeyOrigin == "https://one.example:443")
+    }
 
     @Test func newSettingsAreKept() throws {
         let name = "goatola-\(UUID().uuidString)"
