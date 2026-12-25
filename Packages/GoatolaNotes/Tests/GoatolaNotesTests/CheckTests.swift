@@ -70,6 +70,16 @@ import Testing
         #expect(note.blocks.map(\.text) == ["two  words "])
     }
 
+    @Test func anEmptyNoteIsOnlyBelievedWhenLittleWasSaid() throws {
+        let empty = #"{"summary":"","blocks":[]}"#
+        var request = request()
+        request.raw = RawNotes()
+        #expect(throws: ReplyProblem.self) { try NoteReply(text: empty).document(for: request) }
+        request.screens = []
+        request.segments = [Segment(id: 1, meetingID: "m", source: .mic, startMs: 0, endMs: 1, text: "Hello? Can you hear me?")]
+        #expect(try NoteReply(text: empty).document(for: request).blocks.isEmpty)
+    }
+
     /// Saved before pasted lines were split.
     @Test(arguments: ["one two", "one\\ntwo", "one\\r\\ntwo"])
     func aTypedLineWithABreakInsideCanStillBeCopied(copy: String) throws {
