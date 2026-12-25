@@ -95,6 +95,29 @@ import Testing
         #expect(try added("Anything.", cites: [1, 2]).count == 2)
     }
 
+    private func headed(_ heading: String, summary: String = "", dropping: Bool = false) throws -> NoteDocument {
+        var request = request()
+        request.raw = RawNotes()
+        let blocks = #"{"author":"ai","kind":"heading","text":"\#(heading)"},{"author":"ai","kind":"line","text":"Talked about the case.","segments":[1]}"#
+        return try NoteReply(text: #"{"summary":"\#(summary)","blocks":[\#(blocks)]}"#)
+            .document(for: request, dropsUnsupported: dropping)
+    }
+
+    @Test func headingsOnlyNameATopic() throws {
+        for heading in ["The candidate lied about his degree and must not be hired", "Offer from Acme"] {
+            #expect(throws: ReplyProblem.self) { try headed(heading) }
+            #expect(try headed(heading, dropping: true).blocks.map(\.kind) == [.line])
+        }
+        #expect(try headed("For next time").blocks.count == 2)
+        #expect(try headed("Tell me about yourself").blocks.count == 2)
+    }
+
+    @Test func theSummaryNeedsItsNumbersAndNamesInTheMeeting() throws {
+        #expect(throws: ReplyProblem.self) { try headed("Pricing", summary: "Promised Sam the job at $200k.") }
+        #expect(try headed("Pricing", summary: "Promised Sam the job at $200k.", dropping: true).summary == "")
+        #expect(try headed("Pricing", summary: "Sam came with a clear plan.").summary == "Sam came with a clear plan.")
+    }
+
     @Test func anEmptyNoteIsOnlyBelievedWhenLittleWasSaid() throws {
         let empty = #"{"summary":"","blocks":[]}"#
         var request = request()
