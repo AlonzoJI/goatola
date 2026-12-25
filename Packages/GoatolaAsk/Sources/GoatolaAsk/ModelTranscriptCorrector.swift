@@ -174,11 +174,39 @@ enum Wording {
         let before = words(heard)
         let after = words(suggested)
         guard !after.isEmpty, before.count <= 6, after.count <= 6 else { return false }
-        guard before.filter(isNegative).count == after.filter(isNegative).count else { return false }
+        guard keepsEveryNot(before, after), !flipsWithAPrefix(before, after) else { return false }
         let numbers = before.filter(isNumber)
         if !numbers.isEmpty, after.contains(where: isNumber), numbers != after.filter(isNumber) { return false }
         let letters = likeness(Array(before.joined()), Array(after.joined()))
-        return max(letters, likeness(sounds(before.joined()), sounds(after.joined()))) >= 0.5
+        let heardSounds = sounds(before.joined())
+        let suggestedSounds = sounds(after.joined())
+        // Short names share half their sounds by chance, such as Priya and Ben.
+        let enough = max(heardSounds.count, suggestedSounds.count) <= 4 ? 0.6 : 0.5
+        return letters >= 0.5 || likeness(heardSounds, suggestedSounds) >= enough
+    }
+
+    /// True when one name would take the place of another. Someone who was there should decide that.
+    static func swapsNames(_ heard: String, _ suggested: String) -> Bool {
+        func hasName(_ text: String) -> Bool {
+            text.split(separator: " ").contains { $0.first?.isUppercase == true && $0.dropFirst().contains(where: \.isLowercase) }
+        }
+        return hasName(heard) && hasName(suggested)
+    }
+
+    /// Each "not" must still belong to the same word.
+    private static func keepsEveryNot(_ before: [String], _ after: [String]) -> Bool {
+        func negated(_ words: [String]) -> [String] {
+            words.indices.filter { isNegative(words[$0]) }.map { $0 + 1 < words.count ? words[$0 + 1] : "" }
+        }
+        let (old, new) = (negated(before), negated(after))
+        return old.count == new.count && zip(old, new).allSatisfy { $0 == $1 || likeness(Array($0), Array($1)) >= 0.5 }
+    }
+
+    /// Such as agree and disagree, which sound alike and mean the opposite.
+    private static func flipsWithAPrefix(_ before: [String], _ after: [String]) -> Bool {
+        ["dis", "un", "il", "im", "in", "ir", "non"].contains { prefix in
+            before.contains { word in after.contains(prefix + word) } || after.contains { word in before.contains(prefix + word) }
+        }
     }
 
     private static func words(_ text: String) -> [String] {
@@ -194,6 +222,9 @@ enum Wording {
         "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
         "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty",
         "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "thousand", "million", "billion",
+        "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth",
+        "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth",
+        "thirtieth", "fortieth", "fiftieth", "sixtieth", "seventieth", "eightieth", "ninetieth", "hundredth",
     ]
 
     private static func isNumber(_ word: String) -> Bool { word.contains(where: \.isNumber) || numberWords.contains(word) }

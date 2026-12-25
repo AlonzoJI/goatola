@@ -106,7 +106,7 @@ Select any part of the live or finished transcript and Goatola lists the words i
 - It judges each word from the lines around it, the guest names, the template’s files and text read from saved screens
 - You tick the fixes you want, then choose **Only here** or **Fix everywhere** in the meeting
 - Accepted names and terms go into a personal word list that later corrections check first, on the Mac
-- A suggested fix is dropped unless it sounds like what was heard. One that swaps one number for another, or that adds or removes a “not”, is dropped too
+- A suggested fix is dropped unless it sounds like what was heard. One that swaps one number for another, or that adds, removes or moves a “not”, is dropped too. A fix that swaps one name for another starts unticked
 - The original wording is kept, so any fix can be undone. Undo also takes the new words back off the list. Finished notes use the corrected text
 - It corrects what was heard and never what someone meant. A wrong claim stays in the transcript, and Ask can check it
 
