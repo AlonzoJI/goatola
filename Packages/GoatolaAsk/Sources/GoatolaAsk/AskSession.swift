@@ -28,6 +28,8 @@ public final class AskSession {
     public private(set) var notAdded: Question.ID?
 
     private var heard: [HeardQuestion] = []
+    /// True while a real interview records, whichever meeting this is.
+    private var isInterviewRecording = false
     private var added: Set<Question.ID> = []
     private let store: any MeetingStore
     private let makeAgent: @MainActor () throws -> any AskAgent
@@ -40,7 +42,7 @@ public final class AskSession {
         makeAgent = agent
     }
 
-    public var isOpen: Bool { detail?.isAskOpen ?? false }
+    public var isOpen: Bool { !isInterviewRecording && detail?.isAskOpen ?? false }
 
     /// Empty while Ask is closed, even when something was asked earlier.
     public var questions: [Question] { isOpen ? detail?.questions ?? [] : [] }
@@ -54,8 +56,21 @@ public final class AskSession {
 
     /// Follows the meeting until the task is cancelled.
     public func watch() async {
+        async let interview: Void = watchForInterview()
+        await watchMeeting()
+        await interview
+    }
+
+    private func watchForInterview() async {
+        do {
+            for try await isRecording in store.watchRecordingWithAskClosed() { isInterviewRecording = isRecording }
+        } catch { isInterviewRecording = true }
+    }
+
+    private func watchMeeting() async {
         do {
             for try await new in store.watchDetail(meetingID) {
+                if !hasLoaded { isInterviewRecording = try await store.isRecordingWithAskClosed() }
                 detail = new
                 hasLoaded = true
                 if let new, new.isAskOpen {
@@ -100,7 +115,7 @@ public final class AskSession {
 
     private func openMeeting() async throws -> MeetingDetail {
         guard let meeting = try await store.detail(meetingID) else { throw StoreError.notFound(meetingID) }
-        guard meeting.isAskOpen else { throw AskError.closedWhileRecording }
+        guard meeting.isAskOpen, try await !store.isRecordingWithAskClosed() else { throw AskError.closedWhileRecording }
         return meeting
     }
 
