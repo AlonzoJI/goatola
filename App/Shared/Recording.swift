@@ -61,6 +61,8 @@ final class Recording: Identifiable {
 
     let time = RecordingTime()
     private let sources: Set<AudioSource>
+    /// Tracks whose audio could not be written. Saving a note says nothing about these.
+    private var unwrittenTracks: Set<AudioSource> = []
     /// Tracks that saved again after the disk was full.
     private var savingAgain: Set<AudioSource> = []
     /// Set when words may be missing, so the transcript is written again from the audio.
@@ -127,6 +129,8 @@ final class Recording: Identifiable {
         case .level(let source, let rms):
             levels[source] = rms
             lostTracks.remove(source)
+            // A track only sends its level after a write that worked.
+            if unwrittenTracks.remove(source) != nil { clearSaveFailure() }
             if source == .mic { problems.remove(.micDenied) }
             if problems.contains(.diskFull) {
                 savingAgain.insert(source)
@@ -148,8 +152,9 @@ final class Recording: Identifiable {
             }
         case .error(.trackLost, let source):
             if let source { lostTracks.insert(source) }
-        case .error(let code, _):
+        case .error(let code, let source):
             problems.insert(code)
+            if code == .saveFailed { unwrittenTracks.formUnion(source.map { [$0] } ?? sources) }
             if code == .diskFull { savingAgain = [] }
             if code == .modelUnavailable { needsTranscript = true }
         }
@@ -254,7 +259,7 @@ final class Recording: Identifiable {
     }
 
     private func clearSaveFailure() {
-        if !notesAreUnsaved, unsavedChanges.isEmpty { problems.remove(.saveFailed) }
+        if !notesAreUnsaved, unsavedChanges.isEmpty, unwrittenTracks.isEmpty { problems.remove(.saveFailed) }
     }
 
     var hasUnsavedWork: Bool { notesAreUnsaved || !unsavedChanges.isEmpty }
