@@ -1,61 +1,75 @@
 import GoatolaCalendar
+import GoatolaKit
 import GoatolaLook
 import SwiftUI
 
-/// A plain stand-in. Stage 4 replaces it.
+/// One sentence about the next meeting, the day on one line and recent meetings.
 struct TodayScreen: View {
+    /// Set only to look at another time of day.
+    var fixedNow: Date?
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        ScrollView {
-            TimelineView(.everyMinute) { time in
-                VStack(alignment: .leading, spacing: 28) {
-                    ForEach(app.cutOff) { meeting in
-                        HStack(spacing: 16) {
-                            Text("Goatola closed while recording \(meeting.title). What it heard is saved.").textStyle(.body)
-                            Button("Open it") {
-                                app.dismissCutOff()
-                                app.open(meeting)
-                            }
-                            .buttonStyle(.look(.quiet, size: .regular))
-                        }
-                    }
-                    headline(time.date)
-                    RecordButtons(now: time.date)
-                    status(time.date)
-                    Text("Recent meetings").textStyle(.label)
-                    MeetingRows(limit: 10)
+        WithRecentMeetings { meetings in
+            ScrollView {
+                TimelineView(.everyMinute) { time in
+                    page(meetings, fixedNow ?? time.date)
                 }
+                .padding(EdgeInsets(top: 34, leading: 56, bottom: 40, trailing: 56))
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(56)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    @ViewBuilder private func headline(_ now: Date) -> some View {
-        if let event = app.calendar.next(now) {
-            TwoToneHeadline("\(event.title).", detail: event.when(now), style: .todayHeadline)
-        } else {
-            TwoToneHeadline("Today.", detail: app.calendar.day(now)?.message, style: .todayHeadline)
-        }
-    }
-
-    @ViewBuilder private func status(_ now: Date) -> some View {
+    private func page(_ meetings: RecentMeetings, _ now: Date) -> some View {
+        let recorded = meetings.recordedEventIDs
+        let sentence = TodaySentence(app, now: now, recorded: recorded)
         let today = app.calendar.today(now)
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(today) { event in
-                Text("\(event.startsAt.formatted(date: .omitted, time: .shortened)) \(event.title)").textStyle(.body)
+        return VStack(alignment: .leading, spacing: 36) {
+            VStack(alignment: .leading, spacing: 26) {
+                TwoToneHeadline(sentence.fact, detail: sentence.detail, style: .todayHeadline, isBalanced: true)
+                    .frame(maxWidth: 900, alignment: .leading)
+                SentenceButtons(action: sentence.action)
             }
-            ForEach([app.calendar.problem, app.calendar.reminderProblem].compactMap(\.self), id: \.self) {
-                Text($0).textStyle(.body).foregroundStyle(.look(.gray))
+            problems(sentence)
+            if !today.isEmpty { DayLine(events: today, now: now, nextID: sentence.eventID, recorded: recorded) }
+            recent(meetings, now)
+        }
+    }
+
+    /// Only what the sentence has not already said.
+    @ViewBuilder private func problems(_ sentence: TodaySentence) -> some View {
+        let isExpired = app.calendar.access == .expired && sentence.action != .fixCalendar(button: "Connect again")
+        let words = [app.calendar.problem == sentence.detail ? nil : app.calendar.problem, app.calendar.reminderProblem]
+            .compactMap(\.self)
+        if isExpired || !words.isEmpty || !app.settings.hasFinishedSetup {
+            VStack(alignment: .leading, spacing: 12) {
+                if isExpired {
+                    problem("Google ended the sign-in, so new meetings will not show up.")
+                    Button("Connect again") { app.page = .calendarSetup }
+                } else {
+                    ForEach(words, id: \.self) { problem($0) }
+                }
+                if !app.settings.hasFinishedSetup { Button("Finish setting up") { app.page = .setup } }
             }
-            switch app.calendar.day(now) {
-            case .notSetUp, .signedOut, .expired, .nothingWatched:
-                Button("Set up Google Calendar") { app.page = .calendarSetup }.buttonStyle(.look(.quiet, size: .regular))
-            case .noMeetings, .meetings, nil: EmptyView()
-            }
-            if !app.settings.hasFinishedSetup {
-                Button("Finish setting up") { app.page = .setup }.buttonStyle(.look(.quiet, size: .regular))
+            .buttonStyle(.look(.quiet, size: .regular))
+        }
+    }
+
+    private func problem(_ words: String) -> some View {
+        Text(words).textStyle(.body).foregroundStyle(.look(.gray)).fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private func recent(_ meetings: RecentMeetings, _ now: Date) -> some View {
+        switch meetings {
+        case .loading: EmptyView()
+        case .failed: problem(RecentMeetings.failure)
+        case .ready(let rows) where rows.isEmpty: problem("Meetings you record show up here.")
+        case .ready(let rows):
+            VStack(spacing: 0) {
+                ForEach(rows) { row in
+                    MeetingLine(row.withStatus, now: now) { app.open(row.meeting) }.lineLimit(2)
+                }
             }
         }
     }
