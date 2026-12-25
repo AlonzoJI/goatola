@@ -2,134 +2,267 @@ import GoatolaKit
 import GoatolaLook
 import SwiftUI
 
-/// A plain stand-in. Stage 4 replaces it.
+/// A finished note, or what is left to do before there is one.
 struct NoteScreen: View {
     let meetingID: String
     @Environment(AppModel.self) private var app
     @State private var detail: MeetingDetail?
     @State private var hasLoaded = false
+    @State private var hasFailed = false
+    @State private var draft: NoteDraft?
+    @State private var selectedID: String?
+    @State private var isChoosingModel = false
+    @State private var playback = Playback()
+
+    private var rewrites: NoteRewrites { .shared }
+    private var isRewriting: Bool { rewrites.running[meetingID] != nil }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                if let detail {
-                    TwoToneHeadline("\(detail.meeting.title).", detail: detail.notes?.best?.summary)
-                    status(detail)
-                    if let note = detail.notes?.best {
-                        note.blocks.isEmpty
-                            ? Text("Nothing was said or typed, so there is nothing to write.").textStyle(.body) : nil
-                        VStack(alignment: .leading, spacing: 14) {
-                            ForEach(NoteLineContent.lines(in: note)) { NoteLine($0, onSelect: { _ in }) }
-                        }
-                        export
-                    }
-                    if let raw = detail.notes?.raw, !raw.lines.isEmpty {
-                        section("What you typed", isOpen: detail.notes?.best == nil) {
-                            ForEach(raw.lines) { line in
-                                Text(verbatim: line.text).textStyle(.note).padding(.leading, CGFloat(line.indent) * 28)
-                            }
-                        }
+        VStack(alignment: .leading, spacing: 6) {
+            if let detail, let draft {
+                actions(detail, draft).frame(maxWidth: .infinity, alignment: .trailing)
+                messages(draft)
+                HStack(alignment: .top, spacing: 44) {
+                    ScrollView {
+                        // SwiftUI lets a tight headline run a little past its width, so there is room for that.
+                        page(detail, draft).padding(.bottom, 40).padding(.trailing, 20)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     if !detail.segments.isEmpty {
-                        section("Transcript", isOpen: detail.notes?.best == nil) {
-                            ForEach(detail.segments) {
-                                TranscriptLine(source: $0.source, startMs: $0.startMs, text: $0.bestText)
+                        ScrollView {
+                            NoteSourcePane(
+                                detail: detail, block: selected(draft), playback: playback,
+                                isRecording: app.recording != nil
+                            )
+                            .padding(.bottom, 40)
+                        }
+                        .frame(width: 280)
+                    }
+                }
+                .scrollIndicators(.automatic)
+            } else if hasFailed {
+                Text("This meeting could not be read. Quit Goatola and open it again.").textStyle(.body)
+            } else if hasLoaded {
+                Text("This meeting is not in the library.").textStyle(.body)
+            }
+        }
+        .padding(.horizontal, 56)
+        .task { await watch() }
+        .onChange(of: app.recording == nil) { if app.recording != nil { playback.stop() } }
+        .onDisappear {
+            playback.stop()
+            if let draft { Task { await draft.finishEditing() } }
+        }
+    }
+
+    private func watch() async {
+        let store = app.services.store
+        let id = meetingID
+        let draft = self.draft ?? NoteDraft { try await store.saveEditedNote($0, for: id) }
+        self.draft = draft
+        do {
+            for try await new in store.watchDetail(id) {
+                detail = new
+                draft.show(new?.notes?.best)
+                hasLoaded = true
+            }
+        } catch { hasFailed = !(error is CancellationError) }
+    }
+
+    private func selected(_ draft: NoteDraft) -> NoteBlock? {
+        draft.isEditing ? nil : draft.note?.blocks.first { $0.id == selectedID }
+    }
+
+    // MARK: Buttons at the top
+
+    private func actions(_ detail: MeetingDetail, _ draft: NoteDraft) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 28) { links(detail, draft) }
+            VStack(alignment: .trailing, spacing: 4) { links(detail, draft) }
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder private func links(_ detail: MeetingDetail, _ draft: NoteDraft) -> some View {
+        if draft.isEditing {
+            Button { Task { await draft.finishEditing() } } label: { link("Done", .ink) }
+                .keyboardShortcut(.cancelAction)
+        } else {
+            if !detail.segments.isEmpty {
+                Button { app.page = .ask(meetingID: meetingID) } label: { link("Transcript and Ask", .gray) }
+            }
+            if draft.note != nil {
+                Button {
+                    playback.stop()
+                    forgetSavedFile()
+                    draft.startEditing()
+                } label: {
+                    link("Edit", .gray)
+                }
+                .keyboardShortcut("e").disabled(isRewriting)
+                Button { Task { await chooseModel(draft) } } label: { link("Rewrite with another model", .gray) }
+                    .disabled(isRewriting || app.finisher.work[meetingID] != nil)
+                    .popover(isPresented: $isChoosingModel, arrowEdge: .bottom) {
+                        if let notes = self.detail?.notes {
+                            RewritePanel(notes: notes) { provider, model in
+                                isChoosingModel = false
+                                playback.stop()
+                                Task { await rewrites.rewrite(meetingID, with: provider, model: model, in: app) }
+                            } onCancel: {
+                                isChoosingModel = false
                             }
                         }
                     }
-                } else if hasLoaded {
-                    Text("This meeting is not in the library.").textStyle(.body)
-                }
+                Button { Task { await export(draft) } } label: { link("Save to Obsidian", .ink) }
+                    .disabled(isRewriting)
             }
-            .padding(56)
-            .frame(maxWidth: 860, alignment: .leading)
-        }
-        .task {
-            do {
-                for try await new in app.services.store.watchDetail(meetingID) {
-                    detail = new
-                    hasLoaded = true
-                }
-            } catch { hasLoaded = true }
         }
     }
 
-    @ViewBuilder private func status(_ detail: MeetingDetail) -> some View {
-        let work = app.finisher.work[meetingID]
-        VStack(alignment: .leading, spacing: 12) {
-            if let words = words(detail.meeting.status, work) {
+    private func link(_ name: String, _ color: Palette) -> some View {
+        Text(name).textStyle(.navigation).foregroundStyle(.look(color)).contentShape(Rectangle())
+    }
+
+    /// The warning about edits must know about the one made a moment ago.
+    private func chooseModel(_ draft: NoteDraft) async {
+        guard await draft.saveNow() else { return }
+        detail = (try? await app.services.store.detail(meetingID)) ?? detail
+        isChoosingModel = true
+    }
+
+    /// "Saved as" would not be true of the changes that come next.
+    private func forgetSavedFile() {
+        if case .saved = app.finisher.exports[meetingID] { app.finisher.keepEditedFile(meetingID) }
+    }
+
+    private func export(_ draft: NoteDraft) async {
+        guard await draft.saveNow() else { return }
+        if app.settings.obsidianFolder == nil { app.settings.obsidianFolder = FolderPicker.pick() }
+        await app.finisher.export(meetingID)
+    }
+
+    // MARK: What just happened
+
+    @ViewBuilder private func messages(_ draft: NoteDraft) -> some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            if draft.couldNotSave {
+                Text("Your edits are not saved yet. Goatola keeps trying.").textStyle(.body)
+            }
+            if let provider = rewrites.running[meetingID] {
                 HStack(spacing: 10) {
-                    if work != nil { ProgressView().controlSize(.small) }
-                    Text(words).textStyle(.body)
+                    ProgressView().controlSize(.small)
+                    Text("Writing a new note with \(provider == .compatible ? "the other model" : provider.displayName). This one stays until it is ready.")
+                        .textStyle(.body)
+                }
+            } else if let failure = rewrites.failures[meetingID] {
+                HStack(spacing: 12) {
+                    Text(failure).textStyle(.body)
+                    Button("Dismiss") { rewrites.dismissFailure(meetingID) }
                 }
             }
-            if work == nil {
-                switch detail.meeting.status {
-                case .interrupted:
-                    Button("Try again") { Task { await app.finisher.transcribe(meetingID, thenWrite: false) } }
-                case .transcribing:
-                    Button("Try again") { Task { await app.finisher.transcribe(meetingID, thenWrite: true) } }
-                case .transcribed: Button("Write the note") { Task { await app.finisher.write(meetingID) } }
-                case .noteFailed: Button("Try again") { Task { await app.finisher.write(meetingID) } }
-                case .recording, .writing, .finished: EmptyView()
+            switch app.finisher.exports[meetingID] {
+            case .saved(let path):
+                Text(verbatim: "Saved as \(URL(filePath: path).lastPathComponent)").textStyle(.detail)
+                    .foregroundStyle(.look(.gray))
+            case .failed(let reason): Text(reason).textStyle(.body)
+            case .editedElsewhere:
+                HStack(spacing: 12) {
+                    Text("This file was edited in Obsidian.").textStyle(.body)
+                    Button("Replace it") { Task { await app.finisher.export(meetingID, replaceEdited: true) } }
+                    Button("Keep the edited file") { app.finisher.keepEditedFile(meetingID) }
                 }
+            case nil: EmptyView()
             }
         }
-        .buttonStyle(.look(.main, size: .regular))
+        .buttonStyle(.look(.quiet, size: .regular))
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
-    private func words(_ status: MeetingStatus, _ work: Finisher.Work?) -> String? {
-        switch work {
+    // MARK: The page
+
+    @ViewBuilder private func page(_ detail: MeetingDetail, _ draft: NoteDraft) -> some View {
+        if draft.isEditing {
+            NoteEditor(title: detail.meeting.title, draft: draft)
+        } else if let note = draft.note {
+            VStack(alignment: .leading, spacing: 26) {
+                TwoToneHeadline(detail.meeting.title, detail: note.summary).frame(maxWidth: 640, alignment: .leading)
+                if note.blocks.isEmpty {
+                    Text("Nothing was said or typed, so there is nothing to write.").textStyle(.body)
+                }
+                lines(note, draft)
+            }
+        } else {
+            unfinished(detail)
+        }
+    }
+
+    private func lines(_ note: NoteDocument, _ draft: NoteDraft) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(NoteLineContent.lines(in: note)) { line in
+                NoteLine(line, selectedBlockID: selectedID) { block in
+                    playback.stop()
+                    selectedID = selectedID == block.id ? nil : block.id
+                } onToggle: { block, isDone in
+                    // A tick while a new note is on its way would be thrown away with this one.
+                    guard !isRewriting else { return }
+                    forgetSavedFile()
+                    draft.setDone(isDone, block.id)
+                }
+                .padding(.top, line.kind == .heading ? 16 : 0)
+            }
+        }
+        .frame(maxWidth: 666, alignment: .leading)
+    }
+
+    // MARK: Before there is a note
+
+    private func unfinished(_ detail: MeetingDetail) -> some View {
+        VStack(alignment: .leading, spacing: 26) {
+            TwoToneHeadline(detail.meeting.title, detail: state(detail.meeting.status))
+                .frame(maxWidth: 640, alignment: .leading)
+            if app.finisher.work[meetingID] == nil {
+                if let failure = app.finisher.failures[meetingID] {
+                    Text(failure).textStyle(.body).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: 640, alignment: .leading)
+                }
+                retry(detail.meeting.status).buttonStyle(.look(.main, size: .regular))
+            } else {
+                ProgressView().controlSize(.small).accessibilityLabel(state(detail.meeting.status) ?? "")
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(detail.notes?.raw.lines ?? []) { line in
+                    Text(verbatim: line.text).textStyle(.note).padding(.leading, CGFloat(line.indent) * 28)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .textSelection(.enabled)
+            .frame(maxWidth: 666, alignment: .leading)
+        }
+    }
+
+    private func state(_ status: MeetingStatus) -> String? {
+        switch app.finisher.work[meetingID] {
         case .transcribing: return "Finishing the transcript."
         case .writing: return "Writing the note."
         case nil: break
         }
-        if let failure = app.finisher.failures[meetingID] { return failure }
         return switch status {
-        case .interrupted: "Goatola closed while this was recording. The transcript is waiting to be finished."
+        case .recording: "Recording now."
+        case .interrupted: "Goatola closed while this was recording. What it heard is safe."
         case .transcribing: "The transcript is not finished yet."
         case .transcribed: "The transcript is ready."
-        case .noteFailed: "The note was not written. Your notes and the transcript are safe."
-        case .recording, .writing, .finished: nil
+        case .writing, .noteFailed: "The note was not written. Your notes and the transcript are safe."
+        case .finished: nil
         }
     }
 
-    @ViewBuilder private var export: some View {
-        HStack(spacing: 12) {
-            if case .editedElsewhere = app.finisher.exports[meetingID] {
-                Text("This file was edited in Obsidian.").textStyle(.body)
-                Button("Replace it") { Task { await app.finisher.export(meetingID, replaceEdited: true) } }
-                Button("Keep the edited file") { app.finisher.keepEditedFile(meetingID) }
-            } else {
-                Button("Save to Obsidian") {
-                    if app.settings.obsidianFolder == nil { app.settings.obsidianFolder = FolderPicker.pick() }
-                    Task { await app.finisher.export(meetingID) }
-                }
-                switch app.finisher.exports[meetingID] {
-                case .saved(let path): Text("Saved as \(URL(filePath: path).lastPathComponent)").textStyle(.body)
-                case .failed(let reason): Text(reason).textStyle(.body)
-                case .editedElsewhere, nil: EmptyView()
-                }
-            }
-        }
-        .buttonStyle(.look(.quiet, size: .regular))
-    }
-
-    private func section(_ name: String, isOpen: Bool, @ViewBuilder _ content: @escaping () -> some View) -> some View {
-        Expandable(name: name, isOpen: isOpen, content: content).id("\(name) \(isOpen)")
-    }
-}
-
-private struct Expandable<Content: View>: View {
-    let name: String
-    @State var isOpen: Bool
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        DisclosureGroup(isExpanded: $isOpen) {
-            LazyVStack(alignment: .leading, spacing: 10) { content() }.padding(.top, 10)
-        } label: {
-            Text(name).textStyle(.label)
+    @ViewBuilder private func retry(_ status: MeetingStatus) -> some View {
+        switch status {
+        case .interrupted: Button("Finish the transcript") { Task { await app.finisher.transcribe(meetingID, thenWrite: false) } }
+        case .transcribing: Button("Try again") { Task { await app.finisher.transcribe(meetingID, thenWrite: true) } }
+        case .transcribed: Button("Write the note") { Task { await app.finisher.write(meetingID) } }
+        case .writing, .noteFailed: Button("Try again") { Task { await app.finisher.write(meetingID) } }
+        case .recording, .finished: EmptyView()
         }
     }
 }
