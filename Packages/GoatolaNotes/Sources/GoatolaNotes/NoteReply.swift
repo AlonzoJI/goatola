@@ -70,6 +70,9 @@ struct NoteReply: Decodable {
     /// A line that cites half the meeting shows nobody where it came from.
     private static let mostSources = 12
 
+    /// Headings have no source to click, so they can only name a topic.
+    private static let longestHeading = 6
+
     /// Turns the reply into a note, or throws if it broke a rule.
     /// - Parameter dropsUnsupported: Leaves out added words the sources don't support instead of throwing.
     func document(for request: NoteRequest, dropsUnsupported: Bool = false) throws -> NoteDocument {
@@ -108,16 +111,36 @@ struct NoteReply: Decodable {
                         request: request))
             }
         }
+        if dropsUnsupported { result = Self.withoutEmptyHeadings(result) }
         guard !result.isEmpty || !request.hasEnoughToWriteFrom else {
             throw ReplyProblem("The note was empty, but the meeting was not.")
         }
-        return NoteDocument(summary: summary.onOneLine.trimmingCharacters(in: .whitespaces), blocks: result)
+        var summary = summary.onOneLine.trimmingCharacters(in: .whitespaces)
+        if !claims.isSupported(summary, by: request.everythingMentioned) {
+            guard dropsUnsupported else {
+                throw ReplyProblem("The summary has a number or a name that is not in the meeting.")
+            }
+            summary = ""
+        }
+        return NoteDocument(summary: summary, blocks: result)
+    }
+
+    /// Leaving out a line can leave its heading with nothing under it. Typed headings always stay.
+    private static func withoutEmptyHeadings(_ blocks: [NoteBlock]) -> [NoteBlock] {
+        blocks.enumerated().filter { index, block in
+            guard block.author == .ai, block.kind == .heading else { return true }
+            return index + 1 < blocks.count && blocks[index + 1].kind != .heading
+        }.map(\.element)
     }
 
     private func unsupported(
         _ block: Block, text: String, lastTyped: Int?, typed: [RawLine], request: NoteRequest, _ claims: ClaimCheck
     ) -> ReplyProblem? {
-        guard block.kind != .heading else { return nil }
+        guard block.kind != .heading else {
+            if request.template.sections.contains(where: { $0.title.lowercased() == text.lowercased() }) { return nil }
+            return text.split(separator: " ").count <= Self.longestHeading && claims.isSupported(text, by: request.everythingMentioned)
+                ? nil : ReplyProblem("An added heading says too much. Use a few words that name a topic.")
+        }
         guard block.segments?.count ?? 0 <= Self.mostSources else {
             return ReplyProblem("An added line cites too many transcript lines. List only the ones that support it.")
         }
