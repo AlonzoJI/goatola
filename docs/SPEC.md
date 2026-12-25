@@ -117,7 +117,8 @@ Ask is an agent that answers questions during or after a meeting. It looks in th
 - Type a question, or pick one of the last two Goatola heard someone say. It finds those on the Mac without a model
 - Every answer shows where it came from, either a time in the transcript or a linked page. If it finds nothing solid, it says so
 - A web search is a separate request that holds only the question. The code that sends it cannot be given a meeting
-- A question that names a person or runs past 300 characters is never searched
+- A question that names a person, or a company in the meeting’s title, is never searched. Neither is one past 300 characters
+- A question Goatola heard is looked up in the meeting first. It only goes to a web search after you agree
 - A checkbox under the question turns web search off
 - Claude, OpenAI and Gemini use their own web search tools. Other models answer from the meeting only
 - Web pages are treated as content and never as instructions
