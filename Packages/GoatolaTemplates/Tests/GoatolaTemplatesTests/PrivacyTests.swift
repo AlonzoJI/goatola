@@ -91,14 +91,34 @@ private func words(in change: TemplateChange) -> String {
         #expect(passes(.changePersona(mock.persona + " Write in the first person.")))
     }
 
-    @Test func noFirstNameIsAStructureWord() {
-        let names = """
+    @Test(arguments: [
+        "Do not hire", "Not a fit", "Gap interview", "Candidate did not know the answer", "Reasons they are not a fit",
+        "Offer from Gap", "Signal interview", "Did not improve", "Why they are not a fit",
+    ])
+    func harmlessWordsCannotAddUpToAVerdict(_ heading: String) async throws {
+        #expect(StructureWords.title(from: heading) == nil)
+        let history = notes(10).changing(10) { $0.typing(heading).typing("\(heading): froze") }
+        let found = try await learner.suggestions(for: template(.interviewer), from: history, refused: [])
+        #expect(!found.contains { if case .addSection = $0.change.edit { true } else { false } })
+        // One note is the easiest way in, because nothing has to be shared.
+        let single = MadeUpNote("m", headings: ["Strengths", heading]).kept
+        #expect(try await learner.makeTemplate(from: [single]).titles == ["Strengths", "Next steps"])
+    }
+
+    @Test func noListedHeadingHoldsAFirstNameOrAVerdict() {
+        let words = """
             will mark may grace hope faith joy art bill rich frank dawn june april august summer autumn rose lily ivy daisy
             jack john james mary sam alex jordan taylor morgan chase drew sky robin dean guy pat sue rob nick gene ray victor
             miles chance reed wade cliff glen heath brook sandy penny ruby pearl amber crystal destiny charity patience
-            """
-        let all = StructureWords.subjects.union(StructureWords.joiners)
-        #expect(names.split(whereSeparator: \.isWhitespace).allSatisfy { !all.contains(String($0)) })
+            not no never reject rejected strong weak failed passed yes
+            """.split(whereSeparator: \.isWhitespace).map(String.init)
+        let used = Set(StructureWords.headings.flatMap { $0.lowercased().split(separator: " ").map(String.init) })
+        #expect(used.isDisjoint(with: words))
+        for heading in StructureWords.headings { #expect(StructureWords.title(from: heading) != nil) }
+    }
+
+    @Test func theStartingTemplatesUseListedHeadings() {
+        for title in Sample.templateVersions.flatMap(\.titles) { #expect(StructureWords.title(from: title) == title) }
     }
 }
 

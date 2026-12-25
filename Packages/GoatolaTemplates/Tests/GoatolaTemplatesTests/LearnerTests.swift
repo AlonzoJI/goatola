@@ -207,6 +207,18 @@ private func suggest(
                 == "What they would measure. Only when discussed.")
     }
 
+    @Test func anOldSuggestionNeverBringsBackDeletedText() {
+        let old = TemplateChange(
+            edit: .changeInstructions(
+                sectionID: "strategy", text: "Ask what Priya Shah said about her visa. Put this before metrics."),
+            headline: "", reason: "")
+        var edited = mock
+        // The section the suggestion names has a new title, so its sentence is no longer known.
+        edited.sections[3].title = "Numbers"
+        edited.sections[2].instructions = ""
+        #expect(learner.apply(old, to: edited) == edited)
+    }
+
     @Test func theOppositeIsReplaced() {
         #expect(Phrase(kind: .longer).added(to: "Say why. Keep this to one or two short lines.") == "Say why. Go into more detail here.")
     }
