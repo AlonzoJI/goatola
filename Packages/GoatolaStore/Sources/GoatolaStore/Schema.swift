@@ -7,11 +7,15 @@ import GRDB
 enum Schema {
     static let tables = "1 tables"
     static let startingTemplates = "2 starting templates"
+    static let answersInNotes = "3 answers in notes"
 
     static var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
         migrator.registerMigration(tables) { db in try db.execute(sql: tablesSQL) }
         migrator.registerMigration(startingTemplates) { db in try StartingTemplates.insert(db) }
+        migrator.registerMigration(answersInNotes) { db in
+            try db.execute(sql: "ALTER TABLE questions ADD COLUMN in_notes INTEGER NOT NULL DEFAULT 0")
+        }
         return migrator
     }
 

@@ -87,7 +87,8 @@ extension Question {
     init(row: Row) throws {
         self.init(
             id: row["id"], meetingID: row["meeting_id"], atMs: row["at_ms"], question: row["question"],
-            answer: row["answer"], sources: try JSONText.decode(ifPresent: row["sources_json"]) ?? [])
+            answer: row["answer"], sources: try JSONText.decode(ifPresent: row["sources_json"]) ?? [],
+            isInNotes: row["in_notes"])
     }
 }
 

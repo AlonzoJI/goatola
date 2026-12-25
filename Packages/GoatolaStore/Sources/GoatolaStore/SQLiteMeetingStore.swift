@@ -340,6 +340,12 @@ public final class SQLiteMeetingStore: MeetingStore {
         }
     }
 
+    public func addToNotes(questionID: Int64) async throws {
+        try await pool.write { db in
+            try db.execute(sql: "UPDATE questions SET in_notes = 1 WHERE id = ?", arguments: [questionID])
+        }
+    }
+
     // MARK: Folders
 
     public func folders() async throws -> [Folder] {

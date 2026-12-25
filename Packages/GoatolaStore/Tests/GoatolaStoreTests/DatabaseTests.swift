@@ -19,7 +19,7 @@ import Testing
             "guests": "meeting_id name email",
             "segments": "id meeting_id source start_ms end_ms text corrected_text rms",
             "word_list": "heard correct",
-            "questions": "id meeting_id at_ms question answer sources_json",
+            "questions": "id meeting_id at_ms question answer sources_json in_notes",
             "notes": "meeting_id raw_json enhanced_json edited_json provider model updated_at",
             "screens": "id meeting_id at_ms image_path text",
             "watched_calendars": "calendar_id name",

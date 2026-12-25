@@ -16,10 +16,13 @@ public struct Question: Codable, Sendable, Hashable, Identifiable {
     public var question: String
     public var answer: String?
     public var sources: [AnswerSource]
+    /// True once Jared pressed Add to notes. The answer is a model's words, so it goes in the finished note and never
+    /// in the raw notes.
+    public var isInNotes: Bool
 
     public init(
         id: Int64, meetingID: String, atMs: Int? = nil, question: String, answer: String? = nil,
-        sources: [AnswerSource] = []
+        sources: [AnswerSource] = [], isInNotes: Bool = false
     ) {
         self.id = id
         self.meetingID = meetingID
@@ -27,6 +30,7 @@ public struct Question: Codable, Sendable, Hashable, Identifiable {
         self.question = question
         self.answer = answer
         self.sources = sources
+        self.isInNotes = isInNotes
     }
 }
 

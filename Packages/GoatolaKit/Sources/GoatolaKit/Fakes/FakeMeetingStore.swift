@@ -193,6 +193,13 @@ public actor FakeMeetingStore: MeetingStore {
         return saved
     }
 
+    public func addToNotes(questionID: Int64) throws {
+        for (meetingID, detail) in details {
+            guard let index = detail.questions.firstIndex(where: { $0.id == questionID }) else { continue }
+            try update(meetingID) { $0.questions[index].isInNotes = true }
+        }
+    }
+
     // MARK: Folders
 
     public func folders() -> [Folder] { folderList.sorted { $0.name < $1.name } }

@@ -112,6 +112,8 @@ public protocol MeetingStore: Sendable {
     func deleteScreen(_ screenID: Int64) async throws
     @discardableResult
     func addQuestion(_ question: String, atMs: Int?, answer: Answer?, to meetingID: String) async throws -> Question
+    /// Marks an answer for the finished note, including one written later.
+    func addToNotes(questionID: Int64) async throws
 
     // Folders
     func folders() async throws -> [Folder]
