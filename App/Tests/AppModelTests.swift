@@ -191,6 +191,17 @@ struct AppModelTests {
         #expect(writer.requests.isEmpty)
     }
 
+    @Test func aCorrectionMadeBeforeAQuitReachesTheNote() async throws {
+        try await store.save(meeting("stopped", .transcribing), guests: nil)
+        let early = HeardSegment(source: .mic, startMs: 1_000, endMs: 1_900, text: "we tried supper lee", isFinal: true)
+        let line = try await store.append(early, to: "stopped")
+        try await store.setCorrections([line.id: "we tried Supperly"])
+        recorder.setFiles([said("we tried supper lee", 1), said("and the rest", 60)])
+        app.start()
+        #expect(await status("stopped", becomes: .finished))
+        #expect(writer.requests.first?.segments.map(\.bestText) == ["we tried Supperly", "and the rest"])
+    }
+
     @Test func missingAudioNeverErasesWordsThatWereSaved() async throws {
         try await store.save(meeting("no-audio", .recording), guests: nil)
         try await store.append(HeardSegment(source: .mic, startMs: 0, endMs: 900, text: "early", isFinal: true), to: "no-audio")
@@ -269,6 +280,22 @@ struct AppModelTests {
         #expect(saved.meeting.title == "Renamed on a full disk")
         #expect(saved.notes?.raw.lines.map(\.text) == ["typed on a full disk"])
         #expect(!app.hasUnsavedWork)
+    }
+
+    @Test func savingANoteDoesNotHideThatAudioIsFailing() async throws {
+        await app.record()
+        let recording = try #require(app.recording)
+        recorder.send(.error(.saveFailed, source: .mic))
+        #expect(await eventually { recording.problems.contains(.saveFailed) })
+        recording.notesText = "still typing"
+        try await recording.saveNotesNow()
+        await recording.rename("Still saving")
+        #expect(recording.problems.contains(.saveFailed))
+        recorder.send(.level(source: .system, rms: 0.1))
+        #expect(await eventually { recording.levels[.system] == 0.1 })
+        #expect(recording.problems.contains(.saveFailed))
+        recorder.send(.level(source: .mic, rms: 0.1))
+        #expect(await eventually { !recording.problems.contains(.saveFailed) })
     }
 
     @Test func theFullDiskWarningEndsWhenBothTracksSaveAgain() async throws {
