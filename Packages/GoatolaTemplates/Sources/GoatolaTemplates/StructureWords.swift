@@ -1,25 +1,17 @@
 import Foundation
 
-/// The only words Goatola may carry from a note into a template.
+/// The only headings Goatola may carry from a note into a template.
 ///
-/// Spotting every name or private detail is guesswork, so this works the other way around. A heading is learned
-/// only when each word in it describes the shape of a note. Everything else stays behind, even a heading that
-/// shows up every time.
+/// Spotting every name or private detail is guesswork, so this works the other way around. A heading is learned only
+/// when the whole of it is on this list. Checking word by word is not enough, because harmless words can add up to a
+/// verdict such as "do not hire". Everything else stays behind, even a heading that shows up every time.
 enum StructureWords {
-    static let mostWords = 6
-
-    /// The heading as a template should say it, or nil when it holds any other word, a number or a quote.
+    /// The heading as a template should say it, or nil when it is not on the list.
     static func title(from heading: String) -> String? {
         var heading = heading.trimmingCharacters(in: .whitespaces)
         if heading.hasSuffix(":") { heading.removeLast() }
-        guard heading.unicodeScalars.allSatisfy({ plain.contains($0) }) else { return nil }
-        let words = heading.lowercased().replacing("’", with: "'").split(separator: " ").map(String.init)
-        guard (1...mostWords).contains(words.count) else { return nil }
-        let bare = words.map { $0.trimmingCharacters(in: punctuation) }
-        guard bare.contains(where: subjects.contains),
-            bare.allSatisfy({ $0.isEmpty || subjects.contains($0) || joiners.contains($0) })
-        else { return nil }
-        let title = words.map { $0 == "i" ? "I" : $0 }.joined(separator: " ")
+        guard heading.unicodeScalars.allSatisfy({ plain.contains($0) }), approved.contains(key(heading)) else { return nil }
+        let title = heading.lowercased().split(separator: " ").map { $0 == "i" ? "I" : String($0) }.joined(separator: " ")
         return title.prefix(1).uppercased() + title.dropFirst()
     }
 
@@ -33,46 +25,36 @@ enum StructureWords {
             .joined(separator: " ")
     }
 
-    private static let punctuation = CharacterSet(charactersIn: ",&/?-")
     private static let plain = CharacterSet.letters.union(CharacterSet(charactersIn: " ,&/?-'’"))
 
-    static let joiners = words(
+    /// Each names a topic any meeting could have. Leave out anything that judges, names or describes someone.
+    static let headings = """
+        action items, actions, agenda, agreements, alternatives, announcements, answers, approach, areas to improve,
+        areas for improvement, assessment, assignments, assumptions, background, behavioral, behavioral questions, blockers,
+        brainstorm, budget, case, case prompt, challenges, changes, clarifying questions, closing, collaboration, comments,
+        communication, competitors, concepts, concerns, conclusion, confidence, constraints, context, creativity, criteria,
+        customers, data, deadlines, debrief, decisions, decisions made, definitions, delivery, demo, dependencies, design,
+        details, discussion, estimates, evaluation, evidence, examples, execution, experience, experiments, facts, feature
+        ideas, features, feedback, findings, follow up, follow-ups, for next time, formulas, framework, gaps, goals, grade,
+        growth, guesstimate, highlights, hire signal, hiring signal, homework, how I answered, how I did, how it went,
+        hypotheses, ideas, impact, improvements, insights, interview questions, introduction, intro, issues, key concepts, key
+        decisions, key ideas, key points, key takeaways, key terms, leadership, learnings, lessons, lessons learned,
+        logistics, main ideas, main points, market, materials, metrics, milestones, mistakes, motivation, next steps, notes,
+        objections, objectives, observations, open issues, open questions, opinion, opportunities, options, outcomes,
+        overall, overall impression, overview, owners, pacing, people, plan, planning, practice, preparation, presentation,
+        pricing, priorities, prioritization, problem, problems, process, product, product design, product sense, progress,
+        project, pros and cons, purpose, questions, questions asked, questions for me, questions for them, questions I asked,
+        questions they asked, questions to ask, questions to look up, reading, reasoning, recap, recommendations, red flags,
+        references, reflections, requests, requirements, research, resources, results, retrospective, review, risks, roadmap,
+        role, scenario, schedule, scope, score, scores, scoring, situation, skills, solutions, sources, standout moments,
+        status, status updates, story, strategy, strengths, strengths and weaknesses, structure, style, suggestions, summary,
+        support, takeaways, tasks, team, teamwork, technical, tell me about yourself, terms, themes, things to improve, things
+        to remember, timeline, to do, todo, tone, topics, topics covered, tradeoffs, trade-offs, trends, updates, user
+        research, users, values, vision, vocabulary, weaknesses, what changed, what I learned, what to improve, what to send,
+        what to work on, what we decided, what we discussed, what went well, what went wrong, where I got stuck, why this
+        company, why this role, wrap-up
         """
-        a about after an and are as at be before by did do does during each every first for from had has how i in into
-        is it last let's make me more most my need needs next not of on or other our over that the their them they this
-        time to up us was we were what what's when where which who why with yourself myself
-        """)
+        .split(separator: ",").map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
 
-    /// Leave out any word that is also a common first name, such as mark, and any verdict, such as strong or failed.
-    static let subjects = words(
-        """
-        action actions agenda agreed agreement alternatives analysis announcements answer answered answers approach
-        area areas argument arguments ask asked asks assessment assignment assignments assumption assumptions
-        background behavior behavioral blocker blockers brainstorm brainstorming budget candidate capabilities case
-        cases change changed changes check checklist clarifying closing collaboration comments communication
-        competitors concept concepts concern concerns conclusion confidence constraints context creativity criteria
-        customer customers data date dates deadline deadlines debrief decided decision decisions definition definitions
-        delivery demo dependencies design detail details did discussed discussion doubts due estimate estimation
-        evaluation evidence example examples execution exercises experience experiments explanation fact facts feature
-        features feedback finding findings fit follow follow-up follow-ups followup followups format formula formulas
-        framework frameworks gap gaps goal goals grade grades growth guesstimate happened highlights hire hiring
-        homework hypotheses hypothesis idea ideas impact improve improvement improvements insights instructions
-        interview interviewer introduction introductions intro intros issue issues job key kickoff know leadership
-        learn learned learning learnings lecture lesson lessons limits logistics logic look looking main market
-        materials measure meeting method methods metric metrics milestones mistakes motivation notes observations
-        objections objectives offer open opinion opportunities options order outcome outcomes overall overview owners
-        pace pacing pain part people personas plan planning plans pointers points position practice preparation
-        presentation pricing priorities prioritization problem problems process product progress project pronunciation
-        pros cons prototype purpose question questions quiz reading readings reason reasoning reasons recap
-        recommendation recommendations red flags references reflection reflections remember requests requirements
-        research resources response responses result results retrospective review reviews risk risks role roadmap rubric
-        scenario schedule scope score scores scoring section segments send sense setup signal signals situation skill
-        skills solution solutions source sources standout start status step steps stop story stories strategy
-        strength strengths structure study style subject success suggested suggestions summary support surprises tactics
-        takeaway takeaways talked talking task tasks team teamwork technical tell term terms test theme themes theory
-        timeline todo to-do to-dos tone topic topics trade-offs tradeoff tradeoffs trends updates user users values
-        verdict vision vocabulary warmup watch weaknesses went work wrap-up
-        """)
-
-    private static func words(_ list: String) -> Set<String> { Set(list.split(whereSeparator: \.isWhitespace).map(String.init)) }
+    private static let approved = Set(headings.map(key))
 }
