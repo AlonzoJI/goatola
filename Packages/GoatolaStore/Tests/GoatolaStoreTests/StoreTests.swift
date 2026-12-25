@@ -117,6 +117,38 @@ import Testing
         try await store.saveEnhancedNote(NoteDocument(summary: "", blocks: []), provider: .openAI, model: "m", for: id)
     }
 
+    @Test func correctionsSurviveATranscriptWrittenAgain() async throws {
+        let store = try makeStore()
+        try await store.save(Meeting(id: "a", title: "Call", startedAt: .now, status: .recording), guests: nil)
+        func heard(_ text: String, _ start: Int, _ end: Int, _ source: AudioSource = .system) -> HeardSegment {
+            HeardSegment(source: source, startMs: start, endMs: end, text: text, isFinal: true)
+        }
+        let same = try await store.append(heard("we tried supper lee", 0, 2_000), to: "a")
+        let split = try await store.append(heard("it stopped after wick two and we moved on", 5_000, 9_000), to: "a")
+        try await store.append(heard("we tried supper lee", 60_000, 62_000), to: "a")
+        try await store.setCorrections([
+            same.id: "we tried Supperly", split.id: "it stopped after week two and we moved on",
+        ])
+        let source = AnswerSource.transcript(segmentID: split.id, atMs: 5_000)
+        try await store.addQuestion("When?", atMs: nil, answer: Answer(text: "Week two.", sources: [source]), to: "a")
+        let note = NoteDocument(summary: "", blocks: [NoteBlock(author: .ai, text: "Tried it.", segmentIDs: [same.id])])
+        try await store.saveEnhancedNote(note, provider: .openAI, model: "m", for: "a")
+
+        try await store.replaceSegments(
+            [
+                heard("we tried supper lee", 100, 2_100), heard("it stopped after wick two", 5_000, 7_000),
+                heard("and we moved on", 7_000, 9_000), heard("we tried supper lee", 60_000, 62_000),
+                heard("we tried supper lee", 200, 2_000, .mic),
+            ], in: "a")
+        let detail = try #require(try await store.detail("a"))
+        #expect(detail.segments.map(\.bestText) == [
+            "we tried Supperly", "we tried supper lee", "it stopped after week two", "and we moved on", "we tried supper lee",
+        ])
+        #expect(detail.segments[0].text == "we tried supper lee")
+        #expect(detail.notes?.enhanced?.blocks[0].segmentIDs == [detail.segments[0].id])
+        #expect(detail.questions[0].sources == [.transcript(segmentID: detail.segments[2].id, atMs: 5_000)])
+    }
+
     @Test func knowsWhenARealInterviewIsRecording() async throws {
         let store = try makeStore()
         var meeting = Meeting(
