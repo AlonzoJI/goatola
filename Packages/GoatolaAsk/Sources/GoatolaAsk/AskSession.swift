@@ -116,32 +116,37 @@ public final class AskSession {
 
     public func isInNotes(_ question: Question) -> Bool {
         if added.contains(question.id) { return true }
-        let line = AnswerLine.text(for: question)
-        let notes = detail?.notes
-        return notes?.raw.lines.contains { $0.text == line } == true
-            || notes?.best?.blocks.contains { $0.text == line } == true
+        guard let note = detail?.notes?.best else { return question.isInNotes }
+        return note.blocks.contains { $0.text == AnswerLine.text(for: question) }
     }
 
-    /// Only call this when Jared presses Add to notes.
-    /// - Parameter type: Adds a line to the notes being typed. Needed while recording, when the editor holds the newest ones.
-    public func addToNotes(_ question: Question, type: ((String) -> Void)?) async {
+    /// True until there is a finished note to show an added answer in.
+    public var addsToNoteLater: Bool { detail?.notes?.best == nil }
+
+    /// Only call this when Jared presses Add to notes. The raw notes never change, because the answer is not his words.
+    public func addToNotes(_ question: Question) async {
         guard question.answer != nil, canAddToNotes, !isInNotes(question) else { return }
         added.insert(question.id)
         notAdded = nil
-        if let type { return type(AnswerLine.text(for: question)) }
         do {
-            let notes = try await store.detail(meetingID)?.notes
-            if let note = notes?.best {
+            if let note = try await store.detail(meetingID)?.notes?.best {
                 try await store.saveEditedNote(AnswerLine.adding(question, to: note), for: meetingID)
-            } else {
-                var raw = notes?.raw ?? RawNotes()
-                raw.lines.append(RawLine(text: AnswerLine.text(for: question)))
-                try await store.saveRawNotes(raw, for: meetingID)
             }
+            // Also marked when there is a note, so the answer is still there after a rewrite.
+            try await store.addToNotes(questionID: question.id)
         } catch {
             added.remove(question.id)
             notAdded = question.id
         }
+    }
+}
+
+extension MeetingDetail {
+    /// A new note with the answers Jared added. Call it on every note a model writes.
+    public func addingAnswers(to note: NoteDocument) -> NoteDocument {
+        // An empty note must stay empty, so the store can refuse it.
+        if note.blocks.isEmpty, notes?.best?.blocks.isEmpty == false { return note }
+        return questions.filter(\.isInNotes).reduce(note) { AnswerLine.adding($1, to: $0) }
     }
 }
 
@@ -150,8 +155,20 @@ enum AnswerLine {
     static let heading = "Questions"
 
     static func text(for question: Question) -> String {
-        [question.question, question.answer ?? ""].joined(separator: " ")
+        [question.question, question.answer ?? "", sites(question.sources)].joined(separator: " ")
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    /// A line in a note can only link to moments in the meeting, so web pages are named in the words.
+    private static func sites(_ sources: [AnswerSource]) -> String {
+        var names: [String] = []
+        for case .web(let title, let url) in sources {
+            let host = url.host() ?? title
+            // Gemini links go through Google first, and their title is the real site.
+            let name = host.hasSuffix("vertexaisearch.cloud.google.com") ? title : host.replacing(/^www\./, with: "")
+            if !names.contains(name) { names.append(name) }
+        }
+        return names.isEmpty ? "" : "(\(names.joined(separator: ", ")))"
     }
 
     /// Marked as the model's words, with the moments it came from.

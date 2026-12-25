@@ -96,17 +96,36 @@ private struct SwitchingAgent: AskAgent {
     let question = Sample.liveQuestions[0]
     let line = "Did they give a price? Not yet. They want a free tier, then a monthly price after testing options."
 
-    @Test func whileRecordingTheLineGoesToTheEditor() async throws {
+    @Test func whileRecordingTheAnswerWaitsForTheFinishedNote() async throws {
         let store = FakeMeetingStore(meetings: [Sample.live])
         let session = ask(store, FakeAskAgent())
         let watching = try await load(session)
         defer { watching.cancel() }
-        var typed: [String] = []
-        await session.addToNotes(question) { typed.append($0) }
-        await session.addToNotes(question) { typed.append($0) }
-        #expect(typed == [line])
-        #expect(session.isInNotes(question))
-        #expect(await store.detail(id)?.notes == Sample.live.notes)
+        #expect(!session.isInNotes(question))
+        await session.addToNotes(question)
+        await session.addToNotes(question)
+        #expect(session.isInNotes(question) && session.addsToNoteLater)
+        let detail = try #require(await store.detail(id))
+        #expect(detail.notes == Sample.live.notes)
+
+        let note = detail.addingAnswers(to: Sample.note)
+        let added = try #require(note.blocks.last)
+        #expect(added.text == line && added.author == .ai && !added.segmentIDs.isEmpty)
+        #expect(note.blocks.count == Sample.note.blocks.count + 2)
+    }
+
+    @Test func aWebAnswerNamesItsSiteAndStaysTheModelsWords() {
+        var detail = Sample.live
+        detail.questions[1].isInNotes = true
+        let added = detail.addingAnswers(to: Sample.note).blocks.last
+        #expect(added?.author == .ai)
+        #expect(added?.text.hasSuffix("(intercom.com)") == true)
+    }
+
+    @Test func anEmptyRewriteIsNotFilledWithAnswers() {
+        var detail = Sample.meeting
+        detail.questions = [Question(id: 1, meetingID: detail.id, question: "Q?", answer: "A.", isInNotes: true)]
+        #expect(detail.addingAnswers(to: NoteDocument(summary: "", blocks: [])).blocks.isEmpty)
     }
 
     @Test func inAFinishedNoteItIsAnEdit() async throws {
@@ -114,7 +133,7 @@ private struct SwitchingAgent: AskAgent {
         let session = AskSession(meetingID: Sample.meeting.id, store: store) { FakeAskAgent() }
         let watching = try await load(session)
         defer { watching.cancel() }
-        await session.addToNotes(question, type: nil)
+        await session.addToNotes(question)
         let notes = try #require(await store.detail(Sample.meeting.id)?.notes)
         #expect(notes.raw == Sample.rawNotes)
         #expect(notes.enhanced == Sample.note)

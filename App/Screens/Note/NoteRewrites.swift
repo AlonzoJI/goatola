@@ -1,3 +1,4 @@
+import GoatolaAsk
 import GoatolaKit
 import GoatolaLook
 import Observation
@@ -39,7 +40,7 @@ final class NoteRewrites {
                 raw: detail.notes?.raw ?? RawNotes(), segments: detail.segments, screens: detail.screens,
                 template: template, files: try await store.templateFiles(template.templateID),
                 myPart: detail.meeting.myPart)
-            let note = try await writer.write(request, model: model)
+            let note = detail.addingAnswers(to: try await writer.write(request, model: model))
             try await store.saveEnhancedNote(note, provider: provider, model: model, for: id)
         } catch {
             failures[id] = Finisher.words(for: error, provider: provider) + " The note you have is unchanged."

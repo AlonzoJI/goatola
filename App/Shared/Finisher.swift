@@ -1,4 +1,5 @@
 import Foundation
+import GoatolaAsk
 import GoatolaKit
 import Observation
 
@@ -124,7 +125,7 @@ final class Finisher {
                 template: template, files: try await services.store.templateFiles(template.templateID),
                 myPart: detail.meeting.myPart)
             try await editor.change(id) { $0.status = .writing }
-            let note = try await writer.write(request, model: model)
+            let note = detail.addingAnswers(to: try await writer.write(request, model: model))
             try await services.store.saveEnhancedNote(note, provider: provider, model: model, for: id)
             try await editor.change(id) { $0.status = .finished }
         } catch {

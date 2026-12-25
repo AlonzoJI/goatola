@@ -77,16 +77,11 @@ struct AskColumn: View {
 
     private func notes(for question: Question) -> AnswerView.Notes? {
         guard question.answer != nil, !question.sources.isEmpty else { return nil }
-        if ask.isInNotes(question) { return .added }
+        if ask.isInNotes(question) { return .added(later: ask.addsToNoteLater) }
         guard ask.canAddToNotes else { return nil }
         return .canAdd(failed: ask.notAdded == question.id) {
-            Task { await ask.addToNotes(question, type: recording.map { recording in { type($0, into: recording) } }) }
+            Task { await ask.addToNotes(question) }
         }
-    }
-
-    private func type(_ line: String, into recording: Recording) {
-        let text = recording.notesText
-        recording.notesText = text.isEmpty || text.hasSuffix("\n") ? text + line : text + "\n" + line
     }
 
     private func openNotes() { app.page = recording == nil ? .note(meetingID: detail.id) : .live }

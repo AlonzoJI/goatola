@@ -7,7 +7,8 @@ import WebKit
 struct AnswerView: View {
     enum Notes {
         case canAdd(failed: Bool, add: () -> Void)
-        case added
+        /// `later` while there is no finished note to see it in.
+        case added(later: Bool)
     }
 
     let question: Question
@@ -56,7 +57,7 @@ struct AnswerView: View {
             Button(action: add) { Text("Add to notes").underline().contentShape(Rectangle()) }
                 .buttonStyle(.plain).layoutValue(key: RoomBefore.self, value: 10)
                 .accessibilityLabel(Text(verbatim: "Add to notes. \(question.question)"))
-        case .added: Text("In your notes").layoutValue(key: RoomBefore.self, value: 10)
+        case .added(let later): Text(later ? "Will be in the finished note" : "In your notes").layoutValue(key: RoomBefore.self, value: 10)
         case nil: EmptyView()
         }
     }
