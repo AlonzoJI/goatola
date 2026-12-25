@@ -132,6 +132,15 @@ import Testing
         #expect(await store.detail(id)?.notes?.edited == nil)
     }
 
+    @Test func storeRefusesToReplaceANoteWithAnEmptyOne() async throws {
+        let store = FakeMeetingStore()
+        let empty = NoteDocument(summary: "", blocks: [])
+        await #expect(throws: StoreError.emptyNote) {
+            try await store.saveEnhancedNote(empty, provider: .claude, model: "m", for: Sample.meeting.id)
+        }
+        #expect(await store.detail(Sample.meeting.id)?.notes == Sample.meeting.notes)
+    }
+
     @Test func storeCleansUpOnlyOldFinishedMeetings() async throws {
         var unfinished = Sample.live
         unfinished.meeting.status = .transcribing
