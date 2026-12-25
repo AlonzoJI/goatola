@@ -9,7 +9,7 @@ public enum TemplateLearnerError: Error, Sendable, Hashable {
 /// Learns from the shape of kept notes, on this Mac and without a model.
 ///
 /// It compares headings, their order, lengths and a few small words such as maybe. The only text it can put in a
-/// template is a `Phrase`, or a heading made of `StructureWords`, and `ShapeCheck` looks at every result again.
+/// template is a `Phrase`, or a heading listed in `StructureWords`, and `ShapeCheck` looks at every result again.
 public struct NoteShapeLearner: TemplateLearner {
     /// How many notes must show the same edit.
     public static let enough = 3
@@ -103,8 +103,9 @@ public struct NoteShapeLearner: TemplateLearner {
     }
 
     /// Adds only the new sentence, so anything Jared typed since the suggestion was made stays.
+    /// A sentence it no longer knows adds nothing, because the rest of an old suggestion is text Jared may have deleted.
     private static func adding(_ text: String, to current: String, in version: TemplateVersion) -> String {
-        Phrase.last(in: text, titles: version.titles)?.added(to: current) ?? text
+        Phrase.last(in: text, titles: version.titles)?.added(to: current) ?? current
     }
 
     // MARK: A new template
