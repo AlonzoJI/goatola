@@ -379,6 +379,12 @@ struct RoughNotesTests {
         #expect(RoughNotes.lines(in: "", replacing: RawNotes()).lines.isEmpty)
     }
 
+    @Test func textPastedFromWindowsBecomesSeparateLines() {
+        let lines = RoughNotes.lines(in: "one\r\n\ttwo\r\nthree", replacing: RawNotes()).lines
+        #expect(lines.map(\.text) == ["one", "two", "three"])
+        #expect(lines.map(\.indent) == [0, 1, 0])
+    }
+
     @Test func linesKeepTheirIDsWhileOthersChange() {
         let first = RoughNotes.lines(in: "one\ntwo\nthree", replacing: RawNotes())
         let added = RoughNotes.lines(in: "one\nnew\ntwo\nthree", replacing: first)
