@@ -20,6 +20,10 @@ final class NoteRewrites {
         let store = app.services.store
         do {
             guard let detail = try await store.detail(id) else { throw StoreError.notFound(id) }
+            guard RewriteRules.canRewrite(detail) else {
+                failures[id] = "There is no transcript and nothing you typed, so there is nothing to write from."
+                return
+            }
             guard let writer = app.services.writer(provider, app.settings.compatibleURL) else {
                 failures[id] = "Enter the address of the other model in Settings, then try again."
                 return
@@ -76,9 +80,8 @@ struct RewritePanel: View {
             } else {
                 SettingsLink { Text("Open Settings") }.buttonStyle(.look(.quiet, size: .regular))
             }
-            if notes.edited != nil {
-                Text("Your edits to this note will be lost when the new one is ready. What you typed in the meeting stays.")
-                    .textStyle(.body).fixedSize(horizontal: false, vertical: true)
+            if let warning = RewriteRules.warning(for: notes) {
+                Text(warning).textStyle(.body).fixedSize(horizontal: false, vertical: true)
             }
             if let problem { Text(problem).textStyle(.body).fixedSize(horizontal: false, vertical: true) }
             HStack(spacing: 8) {

@@ -154,6 +154,7 @@ final class Finisher {
         case Problem.noAddress: "Enter the address of the other model in Settings, then try again."
         case Problem.noModel(let provider): "Choose a model for \(provider.displayName) in Settings, then try again."
         case Problem.noTemplate: "The template for this meeting is missing."
+        case StoreError.emptyNote: "The new note was empty, so it was not saved."
         case let error as NoteWriterError:
             switch error {
             case .missingKey: "Add your \(provider.displayName) API key in Settings, then try again."

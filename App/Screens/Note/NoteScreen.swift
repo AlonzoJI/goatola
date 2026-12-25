@@ -101,19 +101,21 @@ struct NoteScreen: View {
                     link("Edit", .gray)
                 }
                 .keyboardShortcut("e").disabled(isRewriting)
-                Button { Task { await chooseModel(draft) } } label: { link("Rewrite with another model", .gray) }
-                    .disabled(isRewriting || app.finisher.work[meetingID] != nil)
-                    .popover(isPresented: $isChoosingModel, arrowEdge: .bottom) {
-                        if let notes = self.detail?.notes {
-                            RewritePanel(notes: notes) { provider, model in
-                                isChoosingModel = false
-                                playback.stop()
-                                Task { await rewrites.rewrite(meetingID, with: provider, model: model, in: app) }
-                            } onCancel: {
-                                isChoosingModel = false
+                if RewriteRules.canRewrite(detail) {
+                    Button { Task { await chooseModel(draft) } } label: { link("Rewrite with another model", .gray) }
+                        .disabled(isRewriting || app.finisher.work[meetingID] != nil)
+                        .popover(isPresented: $isChoosingModel, arrowEdge: .bottom) {
+                            if let notes = self.detail?.notes {
+                                RewritePanel(notes: notes) { provider, model in
+                                    isChoosingModel = false
+                                    playback.stop()
+                                    Task { await rewrites.rewrite(meetingID, with: provider, model: model, in: app) }
+                                } onCancel: {
+                                    isChoosingModel = false
+                                }
                             }
                         }
-                    }
+                }
                 Button { Task { await export(draft) } } label: { link("Save to Obsidian", .ink) }
                     .disabled(isRewriting)
             }
@@ -188,7 +190,7 @@ struct NoteScreen: View {
             VStack(alignment: .leading, spacing: 26) {
                 TwoToneHeadline(detail.meeting.title, detail: note.summary).frame(maxWidth: 640, alignment: .leading)
                 if note.blocks.isEmpty {
-                    Text("Nothing was said or typed, so there is nothing to write.").textStyle(.body)
+                    Text("There was too little said or typed to write a note.").textStyle(.body)
                 }
                 lines(note, draft)
             }
