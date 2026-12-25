@@ -167,7 +167,7 @@ public enum Sample {
         short(
             id: "coffee-chat", title: "Coffee chat",
             summary: "Moved into consulting and offered to review your resume.",
-            startedAt: date(21, 13, 0), minutes: 27, folder: folders[1], template: 2),
+            startedAt: date(21, 13, 0), minutes: 27, folder: folders[1], template: 2, calendarEventID: "event-coffee"),
         short(
             id: "resume-review", title: "Resume review",
             summary: "Cut the summary and lead with the startup.",
@@ -182,7 +182,8 @@ public enum Sample {
     public static let library = [otherMeetings[0], meeting, otherMeetings[1], otherMeetings[2]]
 
     private static func short(
-        id: String, title: String, summary: String, startedAt: Date, minutes: Int, folder: Folder, template: Int
+        id: String, title: String, summary: String, startedAt: Date, minutes: Int, folder: Folder, template: Int,
+        calendarEventID: String? = nil
     ) -> MeetingDetail {
         let spoken = [
             "Thanks for making time today.", "Happy to. Where should we start?",
@@ -210,7 +211,8 @@ public enum Sample {
         return MeetingDetail(
             meeting: Meeting(
                 id: id, title: title, startedAt: startedAt, endedAt: endedAt, folderID: folder.id,
-                templateID: version.templateID, templateVersion: version.version, status: .finished),
+                templateID: version.templateID, templateVersion: version.version,
+                calendarEventID: calendarEventID, status: .finished),
             guests: [Guest(name: "Alex Kim", email: "alex@example.com")],
             folder: folder, template: version, segments: segments,
             notes: MeetingNotes(
