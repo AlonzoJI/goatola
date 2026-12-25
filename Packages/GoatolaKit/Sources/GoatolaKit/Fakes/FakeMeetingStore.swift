@@ -155,6 +155,7 @@ public actor FakeMeetingStore: MeetingStore {
     }
 
     public func saveEnhancedNote(_ note: NoteDocument, provider: ModelProvider?, model: String, for meetingID: String) throws {
+        if note.blocks.isEmpty, details[meetingID]?.notes?.best?.blocks.isEmpty == false { throw StoreError.emptyNote }
         try update(meetingID) { detail in
             let raw = detail.notes?.raw ?? RawNotes()
             detail.notes = MeetingNotes(

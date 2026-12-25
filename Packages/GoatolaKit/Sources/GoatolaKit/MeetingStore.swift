@@ -69,6 +69,8 @@ public struct WatchedCalendar: Codable, Sendable, Hashable, Identifiable {
 
 public enum StoreError: Error, Sendable, Hashable {
     case notFound(String)
+    /// An empty note can't take the place of one with words in it.
+    case emptyNote
 }
 
 public protocol MeetingStore: Sendable {
@@ -98,6 +100,7 @@ public protocol MeetingStore: Sendable {
     // Notes
     func saveRawNotes(_ raw: RawNotes, for meetingID: String) async throws
     /// Saves what the model wrote. Clears `edited`, because it belonged to the earlier version.
+    /// Throws `emptyNote` instead of replacing a note that has blocks with one that has none.
     /// Pass no provider for a note that came from another app, and that app's name as the model.
     func saveEnhancedNote(_ note: NoteDocument, provider: ModelProvider?, model: String, for meetingID: String) async throws
     func saveEditedNote(_ note: NoteDocument, for meetingID: String) async throws
