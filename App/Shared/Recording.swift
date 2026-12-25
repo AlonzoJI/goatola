@@ -37,6 +37,7 @@ final class Recording: Identifiable {
     private(set) var meeting: Meeting
     private(set) var guests: [Guest]
     private(set) var template: TemplateVersion?
+    private var hasChosenTemplate = false
     private(set) var segments: [Segment] = []
     /// Words still being heard. At most one for each track.
     private(set) var drafts: [AudioSource: HeardSegment] = [:]
@@ -198,12 +199,20 @@ final class Recording: Identifiable {
         await change { $0.title = title }
     }
 
+    /// Call this only for Jared's own choice. The calendar never replaces it.
     func choose(_ template: TemplateVersion) async {
+        hasChosenTemplate = true
+        await use(template)
+    }
+
+    private func use(_ template: TemplateVersion) async {
+        let closesAsk = self.template?.askLive == false || !template.askLive
         self.template = template
         await change {
             $0.templateID = template.templateID
             $0.templateVersion = template.version
             $0.myPart = template.fixedPart
+            $0.askStaysClosed = $0.askStaysClosed || closesAsk
         }
     }
 
@@ -220,10 +229,10 @@ final class Recording: Identifiable {
             $0.seriesID = event.seriesID
             $0.folderID = choice?.folderID ?? $0.folderID
         }
-        if let templateID = choice?.templateID, templateID != meeting.templateID,
+        if !hasChosenTemplate, let templateID = choice?.templateID, templateID != meeting.templateID,
             let template = try? await services.store.templateVersions(templateID).first
         {
-            await choose(template)
+            await use(template)
         }
     }
 
