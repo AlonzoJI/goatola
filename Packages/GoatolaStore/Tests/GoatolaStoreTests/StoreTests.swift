@@ -105,6 +105,18 @@ import Testing
         #expect(notes?.edited == nil && notes?.provider == .claude)
     }
 
+    @Test func anEmptyNoteNeverReplacesAFullOne() async throws {
+        let store = try makeStore()
+        let id = try await store.add(Sample.meeting).id
+        let before = try await store.detail(id)?.notes
+        await #expect(throws: StoreError.emptyNote) {
+            try await store.saveEnhancedNote(NoteDocument(summary: "", blocks: []), provider: .openAI, model: "m", for: id)
+        }
+        #expect(try await store.detail(id)?.notes == before)
+        try await store.saveEditedNote(NoteDocument(summary: "", blocks: []), for: id)
+        try await store.saveEnhancedNote(NoteDocument(summary: "", blocks: []), provider: .openAI, model: "m", for: id)
+    }
+
     @Test func anEditNeedsANote() async throws {
         let store = try makeStore()
         try await store.save(Meeting(id: "a", title: "Call", startedAt: .now, status: .transcribed), guests: nil)
