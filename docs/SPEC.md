@@ -17,7 +17,7 @@ Version one covers the core Granola loop for one person on one Mac. You record a
 | Notes | Rough notes merged with the transcript by Claude, OpenAI, Gemini or another model you pick | Ask across all meetings at once |
 | Templates | Mock interview feedback, real interview recap, general meeting and lecture. Each has a persona and context, and suggests changes based on past meetings | Sharing templates with other people |
 | Library | Folders and full-text search | Semantic search |
-| Calendar | Google Calendar titles, guests and start times, with a prompt to record | Google sign-in inside the app |
+| Calendar | Google Calendar titles, guests and start times, with a prompt to record. You sign in to Google from the app | Reading the Mac’s own calendar store as a second source |
 | Claude access | Local MCP server with read-only tools | Remote MCP server |
 | Export | A Markdown file for any meeting, saved by hand or automatically to an Obsidian folder | Send to a chosen Notion page |
 
@@ -51,7 +51,7 @@ It never receives the audio
 
 Goatola reads Google Calendar straight from Google’s Calendar API, with read-only access. Google comes first. Reading the Mac’s own calendar store through EventKit comes back later as a second source beside it. That code is in git at `f1cba68`, in `EventKitSource.swift` and `MacCalendarReader.swift`.
 
-1. In Settings, enter the client ID and secret of a Desktop app client from your own Google Cloud project. They are kept in the Keychain and never shown again.
+1. In calendar setup or Settings, enter the client ID and secret of a Desktop app client from your own Google Cloud project. They are kept in the Keychain and never shown again.
 2. Connect Google Calendar opens Google in the browser. Sign-in uses PKCE and comes back to a port on 127.0.0.1. The tokens are kept in the Keychain.
 3. You pick which calendars to watch.
 
@@ -97,28 +97,33 @@ When you press stop, the app sends one request to your chosen model with your ro
 
 The raw notes are never overwritten. A failed request leaves the meeting saved with a retry button.
 
+You can edit a finished note, and edits are saved beside the model’s version as you type. Rewrite with another model warns that your edits will be lost. The current note stays until the new one has passed its checks.
+
 ### Transcript corrections
 
 Select any part of the live or finished transcript and Goatola lists the words it probably misheard, each with a suggested fix.
 
 - It judges each word from the lines around it, the guest names, the template’s files and text read from saved screens
 - You tick the fixes you want, then choose **Only here** or **Fix everywhere** in the meeting
-- Accepted names and terms go into a personal word list that later corrections check first
-- The original wording is kept, so any fix can be undone. Finished notes use the corrected text
+- Accepted names and terms go into a personal word list that later corrections check first, on the Mac
+- A suggested fix is dropped unless it sounds like what was heard. One that swaps one number for another, or that adds or removes a “not”, is dropped too
+- The original wording is kept, so any fix can be undone. Undo also takes the new words back off the list. Finished notes use the corrected text
 - It corrects what was heard and never what someone meant. A wrong claim stays in the transcript, and Ask can check it
 
 ### Ask
 
 Ask is an agent that answers questions during or after a meeting. It looks in the transcript, your notes and saved screens first, then searches the web when those are not enough.
 
-- Type a question, or pick one Goatola heard someone say
+- Type a question, or pick one of the last two Goatola heard someone say. It finds those on the Mac without a model
 - Every answer shows where it came from, either a time in the transcript or a linked page. If it finds nothing solid, it says so
-- Web searches use only the question and never the transcript or anyone’s name
+- A web search is a separate request that holds only the question. The code that sends it cannot be given a meeting
+- A question that names a person or runs past 300 characters is never searched
+- A checkbox under the question turns web search off
 - Claude, OpenAI and Gemini use their own web search tools. Other models answer from the meeting only
 - Web pages are treated as content and never as instructions
-- Answers stay out of your notes unless you add them
+- Answers stay out of your notes unless you add them. In a finished note they go under a Questions heading
 
-Each template decides when Ask is available. It is live for meetings, lectures and mock interviews, where it helps an interviewer check a claim or a candidate practice. For real interviews it opens after you stop recording, because getting answers during one would mislead the interviewer and could cost you the offer.
+Each template decides when Ask is available. It is live for meetings, lectures and mock interviews, where it helps an interviewer check a claim or a candidate practice. For real interviews it opens after you stop recording, because getting answers during one would mislead the interviewer and could cost you the offer. `GoatolaAsk` enforces this itself, so no screen can get around it.
 
 ### Templates that learn
 
@@ -148,7 +153,7 @@ Settings has four choices, and any finished note can be rewritten with a differe
 
 All four sit behind one Swift protocol called `NoteWriter`. They get the same prompt and must return the same JSON. The app checks every reply and rejects it if a line you typed is missing or changed, since models differ in how well they follow rules. Load the model list from each provider so new releases appear without an app update.
 
-OpenAI is the default. Use `gpt-6.2-sol` for finished notes and Ask, and the cheaper `gpt-6-luna` for transcript corrections. Send `store: false` on every request so OpenAI does not save it for later use. OpenAI [does not train on API data by default](https://developers.openai.com/api/docs/guides/your-data), though its abuse logs can hold requests for up to 30 days.
+OpenAI is the default. Use `gpt-6.2-sol` for finished notes and Ask, and the cheaper `gpt-6-luna` for transcript corrections. With another provider, corrections use the model you picked for notes. Send `store: false` on every request so OpenAI does not save it for later use. OpenAI [does not train on API data by default](https://developers.openai.com/api/docs/guides/your-data), though its abuse logs can hold requests for up to 30 days.
 
 ### Markdown export for Obsidian
 
@@ -215,7 +220,7 @@ Build Goatola as a native SwiftUI app. System audio, on-device transcription and
 | --- | --- | --- |
 | App | SwiftUI menu bar app with a main window, macOS 26 or later | Direct access to audio and calendar |
 | Project file | XcodeGen and `xcodebuild` | Claude Code can build it from Terminal |
-| Editor | SwiftUI `TextEditor` with `AttributedString` | Text can carry the `user` or `ai` mark |
+| Editor | AppKit `NSTextView` for rough notes and one SwiftUI text field per line for finished notes | Rough notes never lose the cursor and each finished line keeps its `user` or `ai` mark |
 | Audio and speech | Local Swift package with FluidAudio | Can be tested alone before the app exists |
 | Storage | SQLite with FTS5 through GRDB | One local file with built-in search |
 | Notes model | Claude, OpenAI, Gemini or any OpenAI-compatible address, with OpenAI gpt-6.2-sol as the default | One shared request with a small adapter for each |
@@ -282,7 +287,7 @@ Every meeting grows its own goat horn, and that horn is the one bold thing in th
 
 Everything around it stays plain. The large two-tone sentences come from the [MCP Manager site](https://mcpmanager.space/), Carlton Aikins’s project. There are no card grids, status chips, colored initial tiles or sidebars.
 
-The [Goatola app screens](https://claude.ai/artifact/3JHcrP4275wMmkvPk4cPvv) mockup shows every screen below except Library, with sample content. All of them except calendar setup also have a dark version.
+The [Goatola app screens](https://claude.ai/artifact/3JHcrP4275wMmkvPk4cPvv) mockup shows every screen below except Library, with sample content. All of them except calendar setup also have a dark version. The calendar picture shows the old way through the Mac, so follow the steps in this spec instead.
 
 | Color | Light | Dark | Use |
 | --- | --- | --- | --- |
@@ -309,11 +314,11 @@ Appearance follows the Mac by default, with Light and Dark as fixed choices in S
 ### Screens
 
 1. **Today.** One sentence about your next meeting, two buttons, your day from Google Calendar on a single line and recent meetings below it.
-2. **Connect Google Calendar.** Three steps with the calendars to watch.
+2. **Connect Google Calendar.** Three steps that show where each one stands, which are to save your Google client, connect Google and choose what to watch.
 3. **Menu bar popover.** The next meeting on marigold, two record buttons and the last three meetings.
-4. **Live meeting.** Your notes on white and the growing horn on marigold, with the timer and the last thing said. A strip under your notes shows the window being watched and the screens saved so far. A second view puts the live transcript and its corrections beside Ask, with recording controls in a bar on top.
-5. **Finished note.** Your words in ink and the model’s in gray, with buttons to save to Obsidian or rewrite with another model. Clicking a gray line lights up its rings on the horn, shows the quote and the screen from that moment and plays the audio from there while it is still stored.
-6. **Templates, Library and Settings.** Templates shows the persona, your part, sections and files on the left and suggested changes on the right. Library uses the same rows as Today with search and folders. Settings covers the model and API keys, the Obsidian folder, appearance, screen watching and how long to keep recordings, plus permissions and calendars.
+4. **Live meeting.** Your notes on white and the growing horn on marigold, with the timer, Pause, Stop and the last thing said. Click the headline to change the title, template or your part. A strip under your notes shows the window being watched and the screens saved so far. A second view puts the live transcript and its corrections beside Ask, with recording controls in a bar on top.
+5. **Finished note.** Your words in ink and the model’s in gray, with buttons to edit, save to Obsidian or rewrite with another model. Clicking a gray line lights up its rings on the horn, shows the quote and the screen from that moment and plays the audio from there while it is still stored. Playing is off while another meeting records.
+6. **Templates, Library and Settings.** Templates shows the persona, your part, sections and files on the left and suggested changes on the right. Library uses the same rows as Today with folders and a search across titles, notes, transcripts and screens. Clicking a match shows what was said around that moment. Settings covers the model and API keys, the Obsidian folder, appearance, screen watching and how long to keep recordings, plus permissions and calendars.
 
 ## Cost
 
@@ -366,6 +371,18 @@ Build the audio package first because it is the only part that could stop the pr
     - Check that every meeting made it across before you cancel.
 11. **Templates that learn.** Suggest changes from your edits and build new templates from the imported meetings.
     - Check that it finds the hire signal pattern in your past mock interviews and that no candidate’s details appear in the template.
+
+### Build status
+
+As of December 24, 2026, stages 0 to 4 are in `main`. Stage 5 connects what is left and stage 6 adds the import and templates.
+
+- **Built in stage 4.** The finished Today, Library, popover, calendar setup, live meeting, finished note and Settings screens, along with search, playback, note editing, Ask and transcript corrections.
+- **Not built yet.** Templates only lists their names. Editing them, suggested changes and the Granola import come in stage 6.
+- **Shown but switched off.** In Settings, how long to keep recordings and the offer to watch a window cannot be changed yet, because `AppSettings` has no place to save them. Recordings are kept for 7 days until then.
+- **For stage 5.** Add those two settings and pass the saved number of days to the daily cleanup in `AppModel.swift`, which is fixed at 7. Move Ask and the corrector from `App/Screens/Ask/AskModels.swift` into `Services`.
+- **Change from the stage 3 prompt.** The app was tested on the fakes, then switched to all the real packages at once instead of one at a time.
+- **Package changes in stage 3.** GoatolaKit and GoatolaAudio have a mic test. Headlines in GoatolaLook no longer cut off the bottoms of letters.
+- **For any stage.** Screens share state through `App/Shared`. Opening the app with `--sample` shows made-up meetings.
 
 ### Prompts
 
