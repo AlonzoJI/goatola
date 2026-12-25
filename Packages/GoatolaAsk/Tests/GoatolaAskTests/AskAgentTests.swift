@@ -29,6 +29,12 @@ private func request(_ question: String, _ meeting: MeetingDetail = Sample.live,
         #expect(answer.text == "Nothing solid turned up for that.")
     }
 
+    @Test(arguments: ["They agreed on $4,000 a month.", "It was turned down by Acme."])
+    func anAnswerItsSourceDoesNotSayIsNotAnAnswer(text: String) async throws {
+        let api = FakeAPI(Reply.meeting(.openAI, text, [("transcript", 1)]))
+        #expect(try await api.agent(.openAI).answer(request("What happened?", web: false)).foundNothing)
+    }
+
     @Test func aLineTheModelWroteLinksToItsMoment() async throws {
         let block = try #require(Sample.note.blocks.firstIndex { $0.id == "ai-2" })
         let typed = try #require(Sample.note.blocks.firstIndex { $0.id == "user-3" })
