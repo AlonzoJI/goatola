@@ -62,6 +62,36 @@ private let id = Sample.live.id
         #expect(session.questions.last?.answer == "Yes.")
     }
 
+    @Test func aFinishedMeetingIsClosedTooWhileARealInterviewRecords() async throws {
+        let store = FakeMeetingStore(meetings: [Sample.meeting, realInterview])
+        let api = FakeAPI(Reply.meeting(.openAI, "Yes.", [("transcript", 1)]))
+        let session = AskSession(meetingID: Sample.meeting.id, store: store) { api.agent(.openAI) }
+        let watching = try await load(session)
+        defer { watching.cancel() }
+        #expect(!session.isOpen && session.suggestions.isEmpty)
+        await session.ask("How would you size the market?", searchWeb: true)
+        #expect(session.failure?.error as? AskError == .closedWhileRecording)
+        #expect(api.requests.isEmpty)
+
+        var meeting = realInterview.meeting
+        meeting.status = .transcribing
+        await store.save(meeting, guests: nil)
+        for _ in 0..<200 where !session.isOpen { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(session.isOpen)
+    }
+
+    @Test func aRealInterviewStaysClosedAfterACrashOrAnotherTemplate() {
+        var detail = realInterview
+        detail.meeting.status = .interrupted
+        #expect(!detail.isAskOpen)
+        detail = Sample.live
+        #expect(detail.isAskOpen)
+        detail.meeting.askStaysClosed = true
+        #expect(!detail.isAskOpen)
+        detail.meeting.status = .transcribing
+        #expect(detail.isAskOpen)
+    }
+
     @Test func anAnswerThatArrivesAfterAskClosesIsDropped() async throws {
         let store = FakeMeetingStore(meetings: [Sample.live])
         let session = ask(store, SwitchingAgent(store: store))
