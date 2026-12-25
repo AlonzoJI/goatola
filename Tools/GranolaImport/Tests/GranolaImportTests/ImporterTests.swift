@@ -70,7 +70,7 @@ final class Place {
         #expect(a.segments.map(\.text) == ["Hello", "Bye"])
         #expect(a.notes?.raw.lines.map(\.text) == ["ask about rent"])
         #expect(a.notes?.best?.blocks.map(\.text) == ["Rent", "It went up", "My notes", "ask about rent"])
-        #expect(a.notes?.model == "Granola")
+        #expect(a.notes?.model == "Granola" && a.notes?.provider == nil)
         #expect(a.meeting.status == .finished && a.meeting.endedAt != nil)
         #expect(meetings["granola-b"]?.meeting.status == .finished)
         #expect(meetings["granola-c"]?.meeting.status == .transcribed)

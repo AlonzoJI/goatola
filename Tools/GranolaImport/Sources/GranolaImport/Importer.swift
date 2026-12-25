@@ -25,7 +25,7 @@ public struct ImportReport: Sendable, Equatable {
 /// Adds exported meetings to a library. It never replaces anything the library already has, so it can run
 /// again after it was stopped, after a bigger export or after a note was changed in Goatola.
 struct Importer {
-    /// Shown as the model that wrote the note.
+    /// Saved as the model, with no provider.
     static let writerName = "Granola"
 
     let store: SQLiteMeetingStore
@@ -86,7 +86,7 @@ struct Importer {
         if old?.notes?.best == nil {
             let note = NoteDocument(granolaSummary: new.summary, typed: raw)
             if !note.blocks.isEmpty {
-                try await store.saveEnhancedNote(note, provider: .compatible, model: Self.writerName, for: new.id)
+                try await store.saveEnhancedNote(note, provider: nil, model: Self.writerName, for: new.id)
                 changed = true
             }
         }

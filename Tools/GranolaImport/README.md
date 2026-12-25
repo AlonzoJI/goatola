@@ -35,7 +35,6 @@ When you are happy with the result, delete `~/Granola export`. It holds everythi
 - Lines in the note do not lead to a place in the transcript, because Granola does not say where they came from
 - A meeting with a transcript and no summary offers Write the note
 - A transcript starts at 0:00 with the first words, whatever time the meeting was planned for
-- If you ask Goatola who wrote the note, it says Granola
 
 ## Undo an import
 
