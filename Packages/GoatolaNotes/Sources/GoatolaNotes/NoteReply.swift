@@ -99,6 +99,9 @@ struct NoteReply: Decodable {
                         request: request))
             }
         }
+        guard !result.isEmpty || !request.hasEnoughToWriteFrom else {
+            throw ReplyProblem("The note was empty, but the meeting was not.")
+        }
         return NoteDocument(summary: summary.onOneLine.trimmingCharacters(in: .whitespaces), blocks: result)
     }
 
@@ -154,6 +157,16 @@ struct NoteReply: Decodable {
         if words.contains(where: { $0 == first.lowercased() }) { return owner }
         let isOnlyGuest = guests.count == 1 && guests[0].name?.lowercased().split(separator: " ").first.map(String.init) == first.lowercased()
         return isOnlyGuest && cited.contains { $0.source == .system } ? owner : nil
+    }
+}
+
+extension NoteRequest {
+    /// A few words, such as a greeting before a call drops, can honestly give an empty note.
+    private static let fewestWords = 40
+
+    var hasEnoughToWriteFrom: Bool {
+        let heard = segments.map(\.bestText) + screens.compactMap(\.text)
+        return heard.reduce(0) { $0 + $1.split(whereSeparator: \.isWhitespace).count } >= Self.fewestWords
     }
 }
 
