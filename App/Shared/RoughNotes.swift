@@ -2,10 +2,11 @@ import GoatolaKit
 
 /// Turns the text in the editor into typed lines and back.
 enum RoughNotes {
+    /// Text pasted from Windows ends its lines another way, and Swift sees that ending as one character.
     /// Lines that did not change keep their IDs, because a finished note points at them.
     static func lines(in text: String, replacing old: RawNotes) -> RawNotes {
         guard !text.isEmpty else { return RawNotes() }
-        var new = text.split(separator: "\n", omittingEmptySubsequences: false).map(line)
+        var new = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(line)
         var old = old.lines[...]
         var start = 0
         while start < new.count, let first = old.first, isSame(first, new[start]) {
