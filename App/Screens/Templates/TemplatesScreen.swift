@@ -58,8 +58,10 @@ private struct TemplateView: View {
                     layout {
                         TemplateFields(editor: editor, page: page, draft: draft)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityElement(children: .contain).accessibilityLabel("Template")
                         TemplateChanges(editor: editor, page: page)
                             .frame(width: isWide ? 340 : nil, alignment: .leading)
+                            .accessibilityElement(children: .contain).accessibilityLabel("Suggested changes")
                     }
                     .id(page.template.id)
                 }
