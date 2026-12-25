@@ -374,13 +374,17 @@ Build the audio package first because it is the only part that could stop the pr
 
 ### Build status
 
-As of December 24, 2026, stages 0 to 5 are in `main`. Stage 6 adds the import and templates.
+As of December 24, 2026, stages 0 to 6 are in `main`. Stage 7 is the review.
 
+- **Templates in stage 6.** You can edit the persona, your part, files and sections, and go back to any earlier version. Goatola suggests changes from your edits without using a model, and a check keeps names and details out. **Make one from past meetings** builds a new template from notes you pick.
+- **Granola import in stage 6.** `Tools/GranolaImport` has a prompt that exports your meetings and a command that adds them to Goatola. It does a trial run first, backs up the library and adds nothing twice. It has only been tested on made-up exports.
+- **Imported notes and templates.** Imported notes have no template and no edits, so they never lead to suggested changes. Use **Make one from past meetings** to look for the hire signal pattern in them.
+- **Package changes in stage 6.** A note from another app can be saved without a model provider.
+- **Left for later.** Going back a version does not bring back a removed file. Templates can't be renamed or deleted, and renaming a heading in a note teaches nothing. Quitting with unsaved template edits loses them. A meeting recorded in both Granola and Goatola shows up twice.
 - **Built in stage 5.** Settings saves how long to keep recordings and whether to offer to watch a window, and the daily cleanup follows it. A finished note can go in a folder, a new one or an existing one. Quitting during a recording asks first, and failed saves are tried again before Goatola quits. Ask and the corrector come from `Services`.
 - **Fixed in stage 5.** Transcript and Ask opened blank. It now loads, follows new lines until you scroll up and stays smooth in a two hour meeting. Opening Goatola always shows its window.
-- **Still to check with real use.** Real calls, permission prompts, AirPods, calendar reminders and replies from each real model.
+- **Still to check with real use.** Real calls, permission prompts, AirPods, calendar reminders, replies from each real model, the Granola export and suggestions from real notes.
 - **Built in stage 4.** The finished Today, Library, popover, calendar setup, live meeting, finished note and Settings screens, along with search, playback, note editing, Ask and transcript corrections.
-- **Not built yet.** Templates only lists their names. Editing them, suggested changes and the Granola import come in stage 6.
 - **Change from the stage 3 prompt.** The app was tested on the fakes, then switched to all the real packages at once instead of one at a time.
 - **Package changes in stage 3.** GoatolaKit and GoatolaAudio have a mic test. Headlines in GoatolaLook no longer cut off the bottoms of letters.
 - **For any stage.** Screens share state through `App/Shared`. Opening the app with `--sample` shows made-up meetings. `--long` records into a real library in a temporary folder, starting two hours in. Both work only in debug builds.
