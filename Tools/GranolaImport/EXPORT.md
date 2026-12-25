@@ -86,7 +86,7 @@ Read it with `get_meeting_transcript`, one meeting at a time, with `include_time
 Join the parts with this command, with the real ID in place of `ID`. A meeting with no pages gets an empty transcript, which is fine.
 
 ```sh
-cd ~/"Granola export" && mkdir -p meetings && jq -n 'input + {transcript: [inputs | .turns[]]}' working/ID/*.json > working/ID.tmp && mv working/ID.tmp meetings/ID.json && rm -r working/ID
+cd ~/"Granola export" && mkdir -p meetings && jq -s '.[0] + {transcript: [.[1:][].turns[]]}' working/ID/*.json > working/ID.tmp && mv working/ID.tmp meetings/ID.json && rm -r working/ID
 ```
 
 If `jq` reports an error, one of the files is not valid JSON. Fix that file and run it again.
