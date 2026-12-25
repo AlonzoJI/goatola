@@ -4,112 +4,160 @@ import SwiftUI
 
 /// Who writes the notes. A key goes to the Keychain and is never shown again.
 struct ModelSettings: View {
+    private enum Panel { case model, keys }
+
     @Environment(AppModel.self) private var app
     @State private var keysSaved: Set<ModelProvider> = []
-    @State private var key = ""
-    @State private var models: [ModelInfo] = []
-    @State private var isLoading = false
+    @State private var typedKeys: [ModelProvider: String] = [:]
+    @State private var open: Panel?
     @State private var problem: String?
 
     private var provider: ModelProvider { app.settings.provider }
 
     var body: some View {
-        @Bindable var settings = app.settings
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Who writes your notes").textStyle(.row).accessibilityAddTraits(.isHeader)
-            ForEach(ModelProvider.allCases, id: \.self) { choice in
-                RadioButton(isSelected: provider == choice) {
-                    settings.provider = choice
-                } label: {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(choice.displayName).textStyle(.label)
-                        Text(detail(choice)).textStyle(.detail).foregroundStyle(.look(.gray))
+        VStack(alignment: .leading, spacing: 26) {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(ModelProvider.allCases, id: \.self) { choice in
+                    RadioButton(isSelected: provider == choice, spacing: 14) { pick(choice) } label: {
+                        ProviderLabel(provider: choice, detail: detail(choice))
                     }
                 }
             }
-            if provider == .compatible {
-                TextField("Address", text: $settings.compatibleAddress, prompt: Text(verbatim: "http://localhost:1234/v1"))
-                    .textFieldStyle(.roundedBorder)
-                if !settings.compatibleAddress.isEmpty, settings.compatibleURL == nil {
-                    Text("Enter an address that starts with http:// or https://.").textStyle(.body)
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { buttons }
+                VStack(alignment: .leading, spacing: 8) { buttons }
             }
-            HStack(spacing: 8) {
-                SecureField(provider == .compatible ? "API key, if it needs one" : "\(provider.displayName) API key", text: $key)
-                    .textFieldStyle(.roundedBorder).onSubmit(saveKey)
-                Button("Save key", action: saveKey).disabled(key.isEmpty)
-                if keysSaved.contains(provider) { Button("Remove key", action: removeKey) }
-            }
-            HStack(spacing: 8) {
-                TextField("Model", text: model).textFieldStyle(.roundedBorder)
-                Menu("Choose") {
-                    ForEach(models) { info in Button(info.name) { settings.setModel(info.id, for: provider) } }
-                }
-                .fixedSize().disabled(models.isEmpty)
-                Button("Load the list") { Task { await loadModels() } }.disabled(isLoading)
+            switch open {
+            case .model: model
+            case .keys: keys
+            case nil: EmptyView()
             }
             if let problem { Text(problem).textStyle(.body).fixedSize(horizontal: false, vertical: true) }
         }
         .buttonStyle(.look(.quiet, size: .regular))
         .onAppear(perform: readKeys)
-        .onChange(of: provider) {
-            // A half-typed key must not end up with another provider.
-            key = ""
-            models = []
-            problem = nil
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button(provider == .compatible ? "Change address and model" : "Change \(provider.displayName) model") {
+            show(.model)
+        }
+        .accessibilityValue(open == .model ? "Open" : "Closed")
+        Button("Edit API keys") { show(.keys) }.accessibilityValue(open == .keys ? "Open" : "Closed")
+    }
+
+    private func show(_ panel: Panel) {
+        // A key left half typed should not be waiting there next time.
+        typedKeys = [:]
+        open = open == panel ? nil : panel
+    }
+
+    private func pick(_ choice: ModelProvider) {
+        app.settings.provider = choice
+        if choice == .compatible {
+            open = app.settings.compatibleURL == nil ? .model : open
+        } else if !keysSaved.contains(choice) {
+            open = .keys
+        } else if app.settings.model(for: choice).isEmpty {
+            open = .model
         }
     }
 
-    private var model: Binding<String> {
-        Binding { app.settings.model(for: provider) } set: { app.settings.setModel($0, for: provider) }
+    private func detail(_ choice: ModelProvider) -> String {
+        if choice == .compatible {
+            guard let host = app.settings.compatibleURL?.host() else {
+                return "Any compatible address, or one running on this Mac"
+            }
+            let model = app.settings.model(for: choice)
+            return model.isEmpty ? "Choose a model to use it" : "\(model) at \(host)"
+        }
+        return keysSaved.contains(choice) ? app.modelWords(for: choice) : "Add an API key to use it"
     }
 
-    private func detail(_ provider: ModelProvider) -> String {
-        if provider == .compatible { return "Any compatible address, or one running on this Mac" }
-        guard keysSaved.contains(provider) else { return "Add an API key to use it" }
-        let model = app.settings.model(for: provider)
-        return model.isEmpty ? "Key saved. Choose a model." : "Key saved. Uses \(model)."
+    // MARK: Model
+
+    @ViewBuilder private var model: some View {
+        @Bindable var settings = app.settings
+        VStack(alignment: .leading, spacing: 10) {
+            if provider == .compatible {
+                TextField(
+                    "Address", text: $settings.compatibleAddress, prompt: Text(verbatim: "http://localhost:1234/v1")
+                )
+                .lookField().accessibilityLabel("Address")
+                if !settings.compatibleAddress.isEmpty, settings.compatibleURL == nil {
+                    Text("Enter an address that starts with http:// or https://.").textStyle(.body)
+                }
+            }
+            ModelChooser(
+                provider: provider,
+                model: Binding { settings.model(for: provider) } set: { settings.setModel($0, for: provider) }
+            )
+            .id(provider)
+        }
     }
 
-    private func readKeys() {
-        do {
-            keysSaved = Set(try ModelProvider.allCases.filter { try app.services.keys.key(for: $0)?.isEmpty == false })
-        } catch { problem = error.localizedDescription }
+    // MARK: Keys
+
+    private var keys: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(ModelProvider.allCases, id: \.self) { provider in
+                let isSaved = keysSaved.contains(provider)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(isSaved ? "\(provider.displayName), key saved" : provider.displayName).textStyle(.label)
+                    HStack(spacing: 8) {
+                        SecureField(
+                            "\(provider.displayName) API key", text: typed(provider),
+                            prompt: Text(
+                                isSaved
+                                    ? "Type a new key to replace it"
+                                    : provider == .compatible ? "API key, if it needs one" : "API key")
+                        )
+                        .lookField()
+                        .onSubmit { save(provider) }
+                        .accessibilityLabel("\(provider.displayName) API key")
+                        Button("Save") { save(provider) }.disabled(typedKey(provider).isEmpty)
+                            .accessibilityLabel("Save \(provider.displayName) key")
+                        if isSaved {
+                            Button("Remove") { remove(provider) }
+                                .accessibilityLabel("Remove \(provider.displayName) key")
+                        }
+                    }
+                }
+            }
+        }
     }
 
-    private func saveKey() {
+    private func typed(_ provider: ModelProvider) -> Binding<String> {
+        Binding { typedKeys[provider] ?? "" } set: { typedKeys[provider] = $0 }
+    }
+
+    private func typedKey(_ provider: ModelProvider) -> String {
+        (typedKeys[provider] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func readKeys() { attempt { keysSaved = try app.savedKeys() } }
+
+    private func save(_ provider: ModelProvider) {
+        let key = typedKey(provider)
         guard !key.isEmpty else { return }
-        do {
+        attempt {
             try app.services.keys.setKey(key, for: provider)
-            key = ""
-            problem = nil
-            readKeys()
-        } catch { problem = error.localizedDescription }
+            typedKeys[provider] = nil
+            keysSaved = try app.savedKeys()
+        }
     }
 
-    private func removeKey() {
-        do {
+    private func remove(_ provider: ModelProvider) {
+        attempt {
             try app.services.keys.removeKey(for: provider)
-            readKeys()
-        } catch { problem = error.localizedDescription }
+            keysSaved = try app.savedKeys()
+        }
     }
 
-    private func loadModels() async {
-        let provider = provider
-        guard let writer = app.services.writer(provider, app.settings.compatibleURL) else {
-            problem = "Enter the address first."
-            return
-        }
-        isLoading = true
-        defer { isLoading = false }
+    private func attempt(_ action: () throws -> Void) {
         do {
-            let found = try await writer.models()
-            guard provider == self.provider else { return }
-            models = found
-            problem = found.isEmpty ? "No models were found." : nil
-        } catch {
-            guard provider == self.provider else { return }
-            problem = Finisher.words(for: error, provider: provider)
-        }
+            try action()
+            problem = nil
+        } catch { problem = error.localizedDescription }
     }
 }
