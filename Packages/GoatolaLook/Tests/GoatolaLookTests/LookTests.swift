@@ -63,6 +63,16 @@ func colorsMatchTheSpec(color: Palette, light: String, dark: String) throws {
     #expect(NoteLine(NoteLineContent(typed: typed), onSelect: { _ in }).pieces.map(\.words) == ["good intro"])
 }
 
+@MainActor @Test func onlyTypedHeadingsAreInInk() {
+    func colors(_ author: NoteAuthor) -> [Palette] {
+        let heading = NoteBlock(author: author, kind: .heading, text: "Pricing")
+        let content = NoteLineContent.lines(in: NoteDocument(summary: "", blocks: [heading]))
+        return content.flatMap { NoteLine($0, onSelect: { _ in }).pieces.map(\.color) }
+    }
+    #expect(colors(.user) == [.ink])
+    #expect(colors(.ai) == [.gray])
+}
+
 @Test func datesAndTimesReadPlainly() throws {
     var calendar = Calendar(identifier: .gregorian)
     calendar.locale = Locale(identifier: "en_US")
