@@ -123,7 +123,7 @@ Ask is an agent that answers questions during or after a meeting. It looks in th
 - Web pages are treated as content and never as instructions
 - Answers stay out of your notes unless you add them. They go under a Questions heading in the finished note, marked as the model’s words, and never in your raw notes
 
-Each template decides when Ask is available. It is live for meetings, lectures and mock interviews, where it helps an interviewer check a claim or a candidate practice. For real interviews it opens after you stop recording, because getting answers during one would mislead the interviewer and could cost you the offer. `GoatolaAsk` enforces this itself, so no screen can get around it.
+Each template decides when Ask is available. It is live for meetings, lectures and mock interviews, where it helps an interviewer check a claim or a candidate practice. For real interviews it is closed for every meeting and opens after you stop recording. Switching templates or a crash does not open it early. Getting answers during one would mislead the interviewer and could cost you the offer. `GoatolaAsk` enforces this itself, so no screen can get around it. The MCP server also holds back that meeting until recording stops.
 
 ### Templates that learn
 
@@ -255,7 +255,8 @@ CREATE TABLE meetings  (id TEXT PRIMARY KEY, title TEXT NOT NULL, started_at TEX
                         template_version INTEGER, my_part TEXT,
                         calendar_event_id TEXT, series_id TEXT,
                         status TEXT NOT NULL, audio_path TEXT,
-                        export_path TEXT, export_hash TEXT);
+                        export_path TEXT, export_hash TEXT,
+                        ask_stays_closed INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE guests    (meeting_id TEXT NOT NULL REFERENCES meetings(id),
                         name TEXT, email TEXT);
 CREATE TABLE segments  (id INTEGER PRIMARY KEY, meeting_id TEXT NOT NULL REFERENCES meetings(id),

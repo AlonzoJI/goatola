@@ -1,4 +1,5 @@
 import { localTime } from "./dates.ts";
+import { heldBack, isHeldBack } from "./interview.ts";
 import { type Library, PlainError } from "./library.ts";
 import { oneLine } from "./transcript.ts";
 
@@ -40,9 +41,14 @@ const statusText: Record<string, string> = {
   noteFailed: "The finished note could not be written. The raw notes and transcript are safe",
 };
 
+/** Also refuses a real interview that is still going on, so nobody can be fed answers during one. */
 export function requireMeeting(library: Library, meetingID: string): { status: string } {
-  const meeting = library.first<{ status: string }>("SELECT status FROM meetings WHERE id = ?", meetingID);
+  const meeting = library.first<{ status: string; held_back: number }>(
+    `SELECT status, ${isHeldBack(library)} AS held_back FROM meetings WHERE id = ?`,
+    meetingID,
+  );
   if (!meeting) throw new PlainError("There is no meeting with that ID. Use search_meetings to find it.");
+  if (meeting.held_back) throw new PlainError(heldBack);
   return meeting;
 }
 

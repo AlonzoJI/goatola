@@ -1,5 +1,6 @@
 import type { SQLInputValue } from "node:sqlite";
 import { localTime, startOf } from "./dates.ts";
+import { isHeldBack } from "./interview.ts";
 import { type Library, PlainError } from "./library.ts";
 import { clock, oneLine, paged, segments } from "./transcript.ts";
 
@@ -42,6 +43,8 @@ export function searchMeetings(library: Library, input: SearchInput): SearchResu
   const words = searchWords(input.query);
   if (words) {
     // The same rule the app uses. Quotes keep typed text from being read as a search command.
+    // Even a match without its words would say what was asked.
+    conditions.push(`NOT ${isHeldBack(library)}`);
     conditions.push("search MATCH ?");
     values.push(words.map((word) => `"${word.replaceAll('"', '""')}"*`).join(" "));
   }
