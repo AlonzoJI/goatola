@@ -211,6 +211,39 @@ test("explains a library it can't read", async (t) => {
   assert.match((await ask("list_folders")).text, /could not be read/);
 });
 
+test("holds back a real interview until recording stops", async (t) => {
+  const folder = join(root, "interview");
+  execFileSync(makeLibrary, ["interview", folder]);
+  const ask = await open(t, database(folder));
+  for (const meeting_id of ["interview", "switched"]) {
+    for (const tool of ["get_transcript", "get_meeting"]) {
+      const { text, isError } = await ask(tool, { meeting_id });
+      assert.ok(isError);
+      assert.match(text, /after recording stops/);
+      assert.doesNotMatch(text, /umbrellas/);
+    }
+  }
+  assert.match((await ask("search_meetings", { query: "umbrellas" })).text, /No meetings match/);
+  assert.deepEqual(ids((await ask("search_meetings")).text).sort(), ["interview", "switched"]);
+
+  const db = new DatabaseSync(database(folder));
+  db.exec("UPDATE meetings SET status = 'transcribing'");
+  db.close();
+  assert.match((await ask("get_transcript", { meeting_id: "interview" })).text, /umbrellas/);
+  assert.deepEqual(ids((await ask("search_meetings", { query: "umbrellas" })).text).sort(), ["interview", "switched"]);
+});
+
+test("reads a library from before Ask could stay closed", async (t) => {
+  const folder = join(root, "older");
+  execFileSync(makeLibrary, ["interview", folder]);
+  const db = new DatabaseSync(database(folder));
+  db.exec("ALTER TABLE meetings DROP COLUMN ask_stays_closed");
+  db.close();
+  const ask = await open(t, database(folder));
+  assert.ok((await ask("get_transcript", { meeting_id: "interview" })).isError);
+  assert.match((await ask("get_transcript", { meeting_id: "switched" })).text, /umbrellas/);
+});
+
 test("reads while the app records, and after it is killed", async (t) => {
   const folder = join(root, "recording");
   const recorder = spawn(makeLibrary, ["record", folder], { stdio: ["ignore", "pipe", "inherit"] });

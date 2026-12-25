@@ -4,6 +4,7 @@ import GoatolaStore
 
 // make-library empty <folder>   A library where nothing has been recorded
 // make-library full <folder>    The sample meetings and some awkward ones
+// make-library interview <folder>  Real interviews that are still recording
 // make-library record <folder>  Adds a line every few milliseconds until it is killed
 
 func heard(_ text: String, at ms: Int, source: AudioSource = .system) -> HeardSegment {
@@ -79,6 +80,21 @@ func fill(_ store: SQLiteMeetingStore) async throws {
     }
 }
 
+func interview(_ store: SQLiteMeetingStore) async throws {
+    try await store.save(
+        Meeting(
+            id: "interview", title: "Final round", startedAt: .now, templateID: "real-interview", templateVersion: 1,
+            status: .recording), guests: nil)
+    try await store.append(heard("How would you size the market for umbrellas?", at: 0), to: "interview")
+    try await store.saveRawNotes(RawNotes(lines: [RawLine(text: "umbrellas")]), for: "interview")
+    // Switched to another template partway through.
+    try await store.save(
+        Meeting(
+            id: "switched", title: "Switched", startedAt: .now, templateID: "general-meeting", templateVersion: 1,
+            status: .recording, askStaysClosed: true), guests: nil)
+    try await store.append(heard("Tell me about umbrellas", at: 0), to: "switched")
+}
+
 func record(_ store: SQLiteMeetingStore) async throws {
     try await store.save(
         Meeting(id: "live", title: "Live call", startedAt: .now, status: .recording), guests: nil)
@@ -92,11 +108,12 @@ func record(_ store: SQLiteMeetingStore) async throws {
 }
 
 let arguments = CommandLine.arguments
-guard arguments.count == 3 else { fatalError("Use: MakeLibrary empty|full|record <folder>") }
+guard arguments.count == 3 else { fatalError("Use: MakeLibrary empty|full|interview|record <folder>") }
 let store = try SQLiteMeetingStore(folder: StoreFolder(root: URL(filePath: arguments[2])))
 switch arguments[1] {
 case "empty": break
 case "full": try await fill(store)
+case "interview": try await interview(store)
 case "record": try await record(store)
 default: fatalError("Unknown command")
 }
