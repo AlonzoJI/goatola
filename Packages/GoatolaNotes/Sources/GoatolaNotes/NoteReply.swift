@@ -67,8 +67,13 @@ struct NoteReply: Decodable {
 
     // MARK: The check
 
+    /// A line that cites half the meeting shows nobody where it came from.
+    private static let mostSources = 12
+
     /// Turns the reply into a note, or throws if it broke a rule.
-    func document(for request: NoteRequest) throws -> NoteDocument {
+    /// - Parameter dropsUnsupported: Leaves out added words the sources don't support instead of throwing.
+    func document(for request: NoteRequest, dropsUnsupported: Bool = false) throws -> NoteDocument {
+        let claims = ClaimCheck(mentioned: request.everythingMentioned)
         let typed = request.raw.wordedLines
         try checkTypedLines(typed)
 
@@ -93,6 +98,10 @@ struct NoteReply: Decodable {
                         id: Self.blockID(for: line), author: .user, kind: block.kind == .heading ? .heading : .line,
                         text: line.text, indent: line.indent, rawLineID: line.id))
             case .ai:
+                if let problem = unsupported(block, text: text, lastTyped: lastTyped, typed: typed, request: request, claims) {
+                    if dropsUnsupported { continue }
+                    throw problem
+                }
                 result.append(
                     try added(
                         block, text: text, id: "ai-\(result.count + 1)", typed: typed, lastTyped: lastTyped,
@@ -103,6 +112,28 @@ struct NoteReply: Decodable {
             throw ReplyProblem("The note was empty, but the meeting was not.")
         }
         return NoteDocument(summary: summary.onOneLine.trimmingCharacters(in: .whitespaces), blocks: result)
+    }
+
+    private func unsupported(
+        _ block: Block, text: String, lastTyped: Int?, typed: [RawLine], request: NoteRequest, _ claims: ClaimCheck
+    ) -> ReplyProblem? {
+        guard block.kind != .heading else { return nil }
+        guard block.segments?.count ?? 0 <= Self.mostSources else {
+            return ReplyProblem("An added line cites too many transcript lines. List only the ones that support it.")
+        }
+        var sources = (block.screens ?? []).filter { request.screens.indices.contains($0 - 1) }
+            .compactMap { request.screens[$0 - 1].text }
+        for number in block.segments ?? [] {
+            // A sentence is often split over two transcript lines.
+            for index in (number - 2)...number where request.segments.indices.contains(index) {
+                sources += [request.segments[index].text, request.segments[index].bestText]
+            }
+        }
+        if let line = block.extends ?? lastTyped, typed.indices.contains(line - 1) { sources.append(typed[line - 1].text) }
+        return claims.isSupported(text, by: sources)
+            ? nil
+            : ReplyProblem(
+                "An added line has a number or a name that is not in the lines it cites. Cite the lines that say it, or leave it out.")
     }
 
     private func checkTypedLines(_ typed: [RawLine]) throws {
@@ -163,6 +194,13 @@ struct NoteReply: Decodable {
 extension NoteRequest {
     /// A few words, such as a greeting before a call drops, can honestly give an empty note.
     private static let fewestWords = 40
+
+    /// Anywhere a name could come from. Files count, because they explain how names are spelled.
+    var everythingMentioned: [String] {
+        segments.flatMap { [$0.text, $0.bestText] } + screens.compactMap(\.text) + raw.lines.map(\.text)
+            + guests.flatMap { [$0.name, $0.email].compactMap(\.self) } + [title] + files.flatMap { [$0.name, $0.text] }
+            + template.sections.map(\.title)
+    }
 
     var hasEnoughToWriteFrom: Bool {
         let heard = segments.map(\.bestText) + screens.compactMap(\.text)

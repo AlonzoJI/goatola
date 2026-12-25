@@ -27,6 +27,7 @@ public enum NoteWriters {
 private let maxOutputTokens = 16_000
 
 /// Asks, checks the reply and asks once more if it broke a rule.
+/// The second time, words without support are left out so the rest of the note is not lost with them.
 private func checkedNote(
     for request: NoteRequest, ask: (NotePrompt) async throws -> String
 ) async throws -> NoteDocument {
@@ -34,10 +35,10 @@ private func checkedNote(
         return NoteDocument(summary: "", blocks: [])
     }
     var problem: ReplyProblem?
-    for _ in 0..<2 {
+    for isLast in [false, true] {
         do {
             let reply = try await ask(NotePrompt(request, problem: problem))
-            return try NoteReply(text: reply).document(for: request)
+            return try NoteReply(text: reply).document(for: request, dropsUnsupported: isLast)
         } catch let found as ReplyProblem {
             problem = found
         }
