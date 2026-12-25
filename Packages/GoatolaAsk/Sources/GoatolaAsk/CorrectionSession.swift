@@ -97,12 +97,22 @@ public final class CorrectionSession {
                 try await Task.sleep(for: delay)
                 let found = try await suggestions(for: selection)
                 guard !Task.isCancelled else { return }
-                chosen = Set(found.map(\.id))
+                chosen = await startingChoice(found)
                 phase = found.isEmpty ? .nothing : .found(found)
             } catch {
                 if !Task.isCancelled { phase = .failed(error) }
             }
         }
+    }
+
+    /// Everything is ticked except one name for another, unless Jared accepted that swap before.
+    private func startingChoice(_ found: [Correction]) async -> Set<Correction.ID> {
+        let accepted = (try? await store.wordList()) ?? []
+        return Set(
+            found.filter { fix in
+                !Wording.swapsNames(fix.heard, fix.suggested)
+                    || accepted.contains { $0.heard.lowercased() == fix.heard.lowercased() && $0.correct == fix.suggested }
+            }.map(\.id))
     }
 
     /// For tests.
