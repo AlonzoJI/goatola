@@ -150,7 +150,7 @@ Your Granola history is good starting material. Recent mock interview notes alre
 Settings has four choices, and any finished note can be rewritten with a different one. The raw notes stay untouched, so switching is always safe.
 
 - **Claude, OpenAI and Gemini** each need their own API key, stored in the Keychain
-- **Another model** takes any OpenAI-compatible address, which covers most other hosts and models running on your Mac
+- **Another model** takes any OpenAI-compatible address, which covers most other hosts and models running on your Mac. Its key belongs to the address it was saved for. Change the host and Goatola asks for a key again instead of sending the old one
 
 All four sit behind one Swift protocol called `NoteWriter`. They get the same prompt and must return the same JSON. The app checks every reply and rejects it if a line you typed is missing or changed, since models differ in how well they follow rules. Load the model list from each provider so new releases appear without an app update.
 

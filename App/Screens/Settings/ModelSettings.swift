@@ -9,6 +9,8 @@ struct ModelSettings: View {
     @Environment(AppModel.self) private var app
     @State private var keysSaved: Set<ModelProvider> = []
     @State private var typedKeys: [ModelProvider: String] = [:]
+    /// Set when the key for another model belongs to an address that is not in use.
+    @State private var otherKeyHost: String?
     @State private var open: Panel?
     @State private var problem: String?
 
@@ -36,6 +38,7 @@ struct ModelSettings: View {
         }
         .buttonStyle(.look(.quiet, size: .regular))
         .onAppear(perform: readKeys)
+        .onChange(of: app.settings.compatibleURL?.origin) { readKeys() }
     }
 
     @ViewBuilder private var buttons: some View {
@@ -86,6 +89,9 @@ struct ModelSettings: View {
                 .lookField().accessibilityLabel("Address")
                 if !settings.compatibleAddress.isEmpty, settings.compatibleURL == nil {
                     Text("Enter an address that starts with http:// or https://.").textStyle(.body)
+                } else if let otherKeyHost, settings.compatibleURL != nil {
+                    Text("Your saved key is for \(otherKeyHost) and will not be sent here. If this address needs a key, add it under Edit API keys.")
+                        .textStyle(.body).fixedSize(horizontal: false, vertical: true)
                 }
             }
             ModelChooser(
@@ -103,7 +109,7 @@ struct ModelSettings: View {
             ForEach(ModelProvider.allCases, id: \.self) { provider in
                 let isSaved = keysSaved.contains(provider)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(isSaved ? "\(provider.displayName), key saved" : provider.displayName).textStyle(.label)
+                    Text(verbatim: keyLabel(provider)).textStyle(.label)
                     HStack(spacing: 8) {
                         SecureField(
                             "\(provider.displayName) API key", text: typed(provider),
@@ -117,7 +123,7 @@ struct ModelSettings: View {
                         .accessibilityLabel("\(provider.displayName) API key")
                         Button("Save") { save(provider) }.disabled(typedKey(provider).isEmpty)
                             .accessibilityLabel("Save \(provider.displayName) key")
-                        if isSaved {
+                        if isSaved || (provider == .compatible && otherKeyHost != nil) {
                             Button("Remove") { remove(provider) }
                                 .accessibilityLabel("Remove \(provider.displayName) key")
                         }
@@ -125,6 +131,12 @@ struct ModelSettings: View {
                 }
             }
         }
+    }
+
+    private func keyLabel(_ provider: ModelProvider) -> String {
+        if keysSaved.contains(provider) { return "\(provider.displayName), key saved" }
+        if provider == .compatible, let otherKeyHost { return "\(provider.displayName), key saved for \(otherKeyHost)" }
+        return provider.displayName
     }
 
     private func typed(_ provider: ModelProvider) -> Binding<String> {
@@ -135,22 +147,27 @@ struct ModelSettings: View {
         (typedKeys[provider] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private func readKeys() { attempt { keysSaved = try app.savedKeys() } }
+    private func readKeys() { attempt(refresh) }
+
+    private func refresh() throws {
+        keysSaved = try app.savedKeys()
+        otherKeyHost = try app.otherKeyHost()
+    }
 
     private func save(_ provider: ModelProvider) {
         let key = typedKey(provider)
         guard !key.isEmpty else { return }
         attempt {
-            try app.services.keys.setKey(key, for: provider)
+            try app.saveKey(key, for: provider)
             typedKeys[provider] = nil
-            keysSaved = try app.savedKeys()
+            try refresh()
         }
     }
 
     private func remove(_ provider: ModelProvider) {
         attempt {
             try app.services.keys.removeKey(for: provider)
-            keysSaved = try app.savedKeys()
+            try refresh()
         }
     }
 
