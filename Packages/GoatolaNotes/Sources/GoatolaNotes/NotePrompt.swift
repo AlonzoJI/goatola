@@ -32,6 +32,7 @@ struct NotePrompt {
         Your lines
         - Add blocks with author "ai" only when the transcript or a screen supports them. Never use outside knowledge or guess. If the transcript is thin, write less. A typed line often needs nothing added.
         - Every "ai" block of kind "line" or "next_step" lists the numbers of the transcript lines it came from in "segments" and any screens in "screens", with the line that supports it best last. Only use numbers that appear in the sources.
+        - Every amount, date and name you write must be in the lines you cite. Cite at most 12.
         - When a block adds to a typed line, place it right after that line and put the typed line's number in "extends". Otherwise use null.
         - Keep each block to one or two short, plain sentences. Say what happened in concrete words and do not repeat the typed line.
         - The transcript was made by a machine and can mishear words. Do not present an odd word or name as a fact.
