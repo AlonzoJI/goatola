@@ -202,15 +202,30 @@ struct NoteReply: Decodable {
 
     private static func blockID(for line: RawLine) -> String { "user-\(line.id)" }
 
-    /// Drops an owner nobody named: it must be said in a cited line or be the person who was speaking.
+    /// Words that start a name but are said all the time, such as "I will" and "may".
+    private static let everydayWords: Set<String> = [
+        "will", "may", "mark", "grace", "art", "rich", "frank", "bill", "drew", "chase", "pat", "sue", "rob", "hope", "joy",
+        "someone", "somebody", "everyone", "everybody", "they", "them", "we", "us", "you", "he", "she", "it", "team",
+    ]
+
+    /// Drops an owner nobody named: the whole name must be said in a cited line, or belong to a guest who was named or
+    /// was the only one who could be speaking.
     private static func supportedOwner(_ owner: String?, cited: [Segment], guests: [Guest]) -> String? {
-        guard let owner = owner?.onOneLine.trimmingCharacters(in: .whitespaces), let first = owner.split(separator: " ").first
-        else { return nil }
+        guard let owner = owner?.onOneLine.trimmingCharacters(in: .whitespaces), !owner.isEmpty else { return nil }
         if owner.lowercased() == "me" { return cited.contains { $0.source == .mic } ? "Me" : nil }
-        let words = cited.flatMap { $0.bestText.lowercased().split { !$0.isLetter && !$0.isNumber } }
-        if words.contains(where: { $0 == first.lowercased() }) { return owner }
-        let isOnlyGuest = guests.count == 1 && guests[0].name?.lowercased().split(separator: " ").first.map(String.init) == first.lowercased()
-        return isOnlyGuest && cited.contains { $0.source == .system } ? owner : nil
+        let name = nameWords(owner).filter { $0 != "the" }
+        guard !name.isEmpty else { return nil }
+        let said = Set(cited.flatMap { nameWords($0.bestText) })
+        let isGuest = { (guest: Guest) in Set(name).isSubset(of: nameWords(guest.name ?? "")) }
+        if let guest = guests.first(where: isGuest) {
+            if !said.isDisjoint(with: Set(nameWords(guest.name ?? "")).subtracting(everydayWords)) { return owner }
+            return guests.count == 1 && cited.contains { $0.source == .system } ? owner : nil
+        }
+        return said.isSuperset(of: name) && !everydayWords.isSuperset(of: name) ? owner : nil
+    }
+
+    private static func nameWords(_ text: String) -> [String] {
+        text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
     }
 }
 
