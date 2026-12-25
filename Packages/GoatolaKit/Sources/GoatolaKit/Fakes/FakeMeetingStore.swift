@@ -67,6 +67,14 @@ public actor FakeMeetingStore: MeetingStore {
         watch { await $0.detail(meetingID) }
     }
 
+    public func isRecordingWithAskClosed() -> Bool {
+        details.values.contains { $0.meeting.status == .recording && !$0.isAskOpen }
+    }
+
+    public nonisolated func watchRecordingWithAskClosed() -> AsyncThrowingStream<Bool, any Error> {
+        watch { await $0.isRecordingWithAskClosed() }
+    }
+
     private nonisolated func watch<Value: Sendable>(
         _ read: @escaping @Sendable (FakeMeetingStore) async -> Value
     ) -> AsyncThrowingStream<Value, any Error> {

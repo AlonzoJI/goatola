@@ -84,6 +84,9 @@ public protocol MeetingStore: Sendable {
     /// Yields the current value at once, then again after each change.
     func watchMeetings(_ filter: MeetingFilter) -> AsyncThrowingStream<[MeetingRow], any Error>
     func watchDetail(_ meetingID: String) -> AsyncThrowingStream<MeetingDetail?, any Error>
+    /// True while any meeting records with a template that keeps Ask closed. Ask is then closed for every meeting.
+    func isRecordingWithAskClosed() async throws -> Bool
+    func watchRecordingWithAskClosed() -> AsyncThrowingStream<Bool, any Error>
 
     // Transcript
     /// Saves a final segment. Drafts are never stored.

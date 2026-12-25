@@ -86,6 +86,21 @@ public final class SQLiteMeetingStore: MeetingStore {
         watch { try Self.detail($0, meetingID) }
     }
 
+    public func isRecordingWithAskClosed() async throws -> Bool { try await pool.read(Self.isRecordingWithAskClosed) }
+
+    public func watchRecordingWithAskClosed() -> AsyncThrowingStream<Bool, any Error> { watch(Self.isRecordingWithAskClosed) }
+
+    @Sendable private static func isRecordingWithAskClosed(_ db: Database) throws -> Bool {
+        try Bool.fetchOne(
+            db,
+            sql: """
+                SELECT EXISTS (
+                    SELECT 1 FROM meetings LEFT JOIN template_versions AS used
+                        ON used.template_id = meetings.template_id AND used.version = meetings.template_version
+                    WHERE status = 'recording' AND (ask_stays_closed OR used.ask_live = 0))
+                """) ?? false
+    }
+
     private static func rows(_ db: Database, _ filter: MeetingFilter) throws -> [MeetingRow] {
         var conditions = ["1"]
         var arguments = StatementArguments()
@@ -148,21 +163,24 @@ public final class SQLiteMeetingStore: MeetingStore {
                 sql: """
                     INSERT INTO meetings
                         (id, title, started_at, ended_at, folder_id, template_id, template_version, my_part,
-                         calendar_event_id, series_id, status, audio_path, export_path, export_hash)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         calendar_event_id, series_id, status, audio_path, export_path, export_hash,
+                         ask_stays_closed)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT (id) DO UPDATE SET
                         title = excluded.title, started_at = excluded.started_at, ended_at = excluded.ended_at,
                         folder_id = excluded.folder_id, template_id = excluded.template_id,
                         template_version = excluded.template_version, my_part = excluded.my_part,
                         calendar_event_id = excluded.calendar_event_id, series_id = excluded.series_id,
                         status = excluded.status, audio_path = excluded.audio_path,
-                        export_path = excluded.export_path, export_hash = excluded.export_hash
+                        export_path = excluded.export_path, export_hash = excluded.export_hash,
+                        ask_stays_closed = excluded.ask_stays_closed
                     """,
                 arguments: [
                     meeting.id, meeting.title, Timestamp.text(meeting.startedAt),
                     meeting.endedAt.map(Timestamp.text), meeting.folderID, meeting.templateID,
                     meeting.templateVersion, meeting.myPart, meeting.calendarEventID, meeting.seriesID,
                     meeting.status, meeting.audioPath, meeting.exportPath, meeting.exportHash,
+                    meeting.askStaysClosed,
                 ])
             if let guests {
                 try db.execute(sql: "DELETE FROM guests WHERE meeting_id = ?", arguments: [meeting.id])

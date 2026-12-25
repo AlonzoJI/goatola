@@ -117,6 +117,25 @@ import Testing
         try await store.saveEnhancedNote(NoteDocument(summary: "", blocks: []), provider: .openAI, model: "m", for: id)
     }
 
+    @Test func knowsWhenARealInterviewIsRecording() async throws {
+        let store = try makeStore()
+        var meeting = Meeting(
+            id: "a", title: "Call", startedAt: .now, templateID: "real-interview", templateVersion: 1, status: .recording)
+        #expect(try await !store.isRecordingWithAskClosed())
+        try await store.save(meeting, guests: nil)
+        #expect(try await store.isRecordingWithAskClosed())
+        meeting.templateID = "general-meeting"
+        try await store.save(meeting, guests: nil)
+        #expect(try await !store.isRecordingWithAskClosed())
+        meeting.askStaysClosed = true
+        try await store.save(meeting, guests: nil)
+        #expect(try await store.isRecordingWithAskClosed())
+        #expect(try await store.detail("a")?.isAskOpen == false)
+        meeting.status = .transcribing
+        try await store.save(meeting, guests: nil)
+        #expect(try await !store.isRecordingWithAskClosed())
+    }
+
     @Test func anEditNeedsANote() async throws {
         let store = try makeStore()
         try await store.save(Meeting(id: "a", title: "Call", startedAt: .now, status: .transcribed), guests: nil)

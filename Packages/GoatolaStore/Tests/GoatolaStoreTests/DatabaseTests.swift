@@ -15,7 +15,7 @@ import Testing
             "template_files": "template_id name text",
             "template_suggestions": "id template_id change_json meeting_ids_json status",
             "meetings": "id title started_at ended_at folder_id template_id template_version my_part "
-                + "calendar_event_id series_id status audio_path export_path export_hash",
+                + "calendar_event_id series_id status audio_path export_path export_hash ask_stays_closed",
             "guests": "meeting_id name email",
             "segments": "id meeting_id source start_ms end_ms text corrected_text rms",
             "word_list": "heard correct",

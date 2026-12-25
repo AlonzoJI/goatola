@@ -47,7 +47,8 @@ extension Meeting {
             endedAt: try (row["ended_at"] as String?).map(Timestamp.date), folderID: row["folder_id"],
             templateID: row["template_id"], templateVersion: row["template_version"], myPart: row["my_part"],
             calendarEventID: row["calendar_event_id"], seriesID: row["series_id"], status: row["status"],
-            audioPath: row["audio_path"], exportPath: row["export_path"], exportHash: row["export_hash"])
+            audioPath: row["audio_path"], exportPath: row["export_path"], exportHash: row["export_hash"],
+            askStaysClosed: row["ask_stays_closed"])
     }
 }
 

@@ -60,13 +60,15 @@ public struct Meeting: Codable, Sendable, Hashable, Identifiable {
     public var exportPath: String?
     /// Hash of the file as Goatola last wrote it, used to notice edits made in Obsidian.
     public var exportHash: String?
+    /// Set for good once a recording has used a template that keeps Ask closed, so switching templates can't open it.
+    public var askStaysClosed: Bool
 
     public init(
         id: String = UUID().uuidString, title: String, startedAt: Date, endedAt: Date? = nil,
         folderID: String? = nil, templateID: String? = nil, templateVersion: Int? = nil,
         myPart: MyPart? = nil, calendarEventID: String? = nil, seriesID: String? = nil,
         status: MeetingStatus, audioPath: String? = nil, exportPath: String? = nil,
-        exportHash: String? = nil
+        exportHash: String? = nil, askStaysClosed: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -82,6 +84,7 @@ public struct Meeting: Codable, Sendable, Hashable, Identifiable {
         self.audioPath = audioPath
         self.exportPath = exportPath
         self.exportHash = exportHash
+        self.askStaysClosed = askStaysClosed
     }
 }
 
@@ -123,7 +126,11 @@ public struct MeetingDetail: Codable, Sendable, Hashable, Identifiable {
     }
 
     /// False while a meeting records with a template that keeps Ask closed, such as a real interview.
+    /// The call can go on after a crash, so it is also closed until the interrupted recording is dealt with.
     public var isAskOpen: Bool {
-        !(meeting.status == .recording && template?.askLive == false)
+        switch meeting.status {
+        case .recording, .interrupted: !meeting.askStaysClosed && template?.askLive != false
+        case .transcribing, .transcribed, .writing, .finished, .noteFailed: true
+        }
     }
 }
