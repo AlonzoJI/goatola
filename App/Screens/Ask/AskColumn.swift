@@ -65,6 +65,15 @@ struct AskColumn: View {
             }
             if let pending = ask.pending {
                 AskHeadline(pending.question, detail: "Looking for an answer.")
+            } else if let waiting = ask.waitingToSearch {
+                VStack(alignment: .leading, spacing: 12) {
+                    AskHeadline(waiting.question, detail: "The meeting does not answer this. Search the web with these exact words?")
+                    HStack(spacing: 8) {
+                        Button("Search the web") { Task { await ask.searchForHeard() } }
+                        Button("Don’t search") { ask.leaveHeard() }
+                    }
+                    .buttonStyle(.look(.quiet, size: .regular))
+                }
             } else if let failure = ask.failure {
                 VStack(alignment: .leading, spacing: 9) {
                     AskHeadline(failure.asked.question)

@@ -22,6 +22,8 @@ public final class AskSession {
     public private(set) var hasLoaded = false
     public private(set) var pending: Pending?
     public private(set) var failure: Failure?
+    /// Something heard that the meeting did not answer. Someone else's words only go to a web search when Jared says so.
+    public private(set) var waitingToSearch: Pending?
     /// Google's HTML for answers Gemini found just now, by question.
     public private(set) var searchSuggestions: [Question.ID: String] = [:]
     /// The answer that could not be added to the notes.
@@ -83,16 +85,29 @@ public final class AskSession {
     }
 
     public func ask(_ question: String, heardAtMs: Int? = nil, searchWeb: Bool) async {
+        await ask(question, heardAtMs: heardAtMs, searchWeb: searchWeb, mayExpose: heardAtMs == nil)
+    }
+
+    /// Only call this when Jared agrees to send the heard words to a web search.
+    public func searchForHeard() async {
+        guard let asked = waitingToSearch else { return }
+        await ask(asked.question, heardAtMs: asked.heardAtMs, searchWeb: true, mayExpose: true)
+    }
+
+    public func leaveHeard() { waitingToSearch = nil }
+
+    private func ask(_ question: String, heardAtMs: Int?, searchWeb: Bool, mayExpose: Bool) async {
         let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, pending == nil else { return }
         let asked = Pending(question: question, heardAtMs: heardAtMs, searchesWeb: searchWeb)
         pending = asked
         failure = nil
+        waitingToSearch = nil
         defer { pending = nil }
         do {
             // Read again, because the template could have changed a moment ago.
             let meeting = try await openMeeting()
-            let request = AskRequest(question: question, meeting: meeting, searchWeb: searchWeb, heardAtMs: heardAtMs)
+            let request = AskRequest(question: question, meeting: meeting, searchWeb: searchWeb && mayExpose, heardAtMs: heardAtMs)
             let agent = try makeAgent()
             let reply =
                 if let agent = agent as? MeetingAskAgent {
@@ -100,6 +115,10 @@ public final class AskSession {
                 } else { AskReply(answer: try await agent.answer(request)) }
             // Drops an answer that arrives after Ask has closed.
             _ = try await openMeeting()
+            if searchWeb, !mayExpose, reply.answer.foundNothing {
+                waitingToSearch = asked
+                return
+            }
             let saved = try await store.addQuestion(question, atMs: heardAtMs, answer: reply.answer, to: meetingID)
             searchSuggestions[saved.id] = reply.searchSuggestions
             detail = try await store.detail(meetingID) ?? detail
