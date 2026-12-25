@@ -62,6 +62,21 @@ import Testing
         #expect(try owner("Pat", cites: "Someone should.", by: .mic, guests: [sam]) == nil)
     }
 
+    @Test(arguments: [
+        ("Will Smith", "I will bring it."), ("Will", "I will bring it."), ("The CFO", "Look at the plan."),
+        ("Sam Whitfield", "Thanks Sam."), ("The team", "The team is great."),
+    ])
+    func partOfANameIsNotEnough(name: String, cited: String) throws {
+        #expect(try owner(name, cites: cited, by: .mic, guests: [Guest(name: "Sam Rivera")]) == nil)
+    }
+
+    @Test func aGuestCanBeCalledByPartOfTheirName() throws {
+        let guests = [Guest(name: "Sam Rivera"), Guest(name: "Will Chen")]
+        #expect(try owner("Sam Rivera", cites: "Sam, can you send it?", by: .mic, guests: guests) == "Sam Rivera")
+        #expect(try owner("Will", cites: "Chen can send it.", by: .mic, guests: guests) == "Will")
+        #expect(try owner("the CFO", cites: "Our CFO will send it.", by: .mic, guests: guests) == "the CFO")
+    }
+
     @Test func typedLinesKeepTheirExactSpaces() throws {
         var request = request()
         request.raw = RawNotes(lines: [RawLine(id: "a", text: "two  words "), RawLine(id: "blank", text: "  ")])
