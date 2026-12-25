@@ -33,6 +33,9 @@ final class AppSettings {
     /// The chosen model for each provider, by its raw value.
     private var models: [String: String] { didSet { defaults.set(models, forKey: "models") } }
     var compatibleAddress: String { didSet { defaults.set(compatibleAddress, forKey: "compatibleAddress") } }
+    /// Where the key for another model may be sent. Empty when it was saved for no address.
+    var compatibleKeyOrigin: String { didSet { defaults.set(compatibleKeyOrigin, forKey: Self.keyOriginName) } }
+    nonisolated static let keyOriginName = "compatibleKeyOrigin"
     var appearance: Appearance { didSet { defaults.set(appearance.rawValue, forKey: "appearance") } }
 
     var obsidianFolder: URL? {
@@ -71,6 +74,12 @@ final class AppSettings {
         let days = defaults.integer(forKey: "keepDays")
         keepDays = days > 0 ? days : Self.usualKeepDays
         hasFinishedSetup = defaults.bool(forKey: "hasFinishedSetup")
+        compatibleKeyOrigin = defaults.string(forKey: Self.keyOriginName) ?? ""
+        if defaults.object(forKey: Self.keyOriginName) == nil {
+            // A key saved before this was tracked belongs to the address in use now. This happens once.
+            compatibleKeyOrigin = compatibleURL?.origin ?? ""
+            defaults.set(compatibleKeyOrigin, forKey: Self.keyOriginName)
+        }
     }
 
     /// Empty until one is chosen, except for the default provider.

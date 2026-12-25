@@ -4,18 +4,6 @@ import GoatolaNotes
 import SwiftUI
 
 extension AppModel {
-    /// The ones that have what they need to be called.
-    func readyProviders() throws -> Set<ModelProvider> {
-        var ready = try savedKeys()
-        ready.remove(.compatible)
-        if settings.compatibleURL != nil { ready.insert(.compatible) }
-        return ready
-    }
-
-    func savedKeys() throws -> Set<ModelProvider> {
-        Set(try ModelProvider.allCases.filter { try services.keys.key(for: $0)?.isEmpty == false })
-    }
-
     /// The line under a provider that is ready to use.
     func modelWords(for provider: ModelProvider) -> String {
         let model = settings.model(for: provider)

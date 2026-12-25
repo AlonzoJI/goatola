@@ -19,17 +19,21 @@ enum LiveServices {
         let store = try SQLiteMeetingStore()
         let keychain = KeychainKeyStore()
         let signIn = GoogleSignIn(secrets: keychain)
+        let keys: @Sendable (URL?) -> AddressKeys = { address in
+            AddressKeys(
+                keys: keychain, address: address, savedFor: UserDefaults.standard.string(forKey: AppSettings.keyOriginName))
+        }
         return Services(
             store: store, folder: store.folder, recorder: CaptureRecorder(), watcher: ScreenWatcher(),
             calendar: GoogleCalendarReader(signIn: signIn), signIn: signIn, keys: keychain,
             exporter: ObsidianExporter(),
-            writer: { NoteWriters.writer(for: $0, keys: keychain, compatibleAddress: $1) },
+            writer: { NoteWriters.writer(for: $0, keys: keys($1), compatibleAddress: $1) },
             asker: { provider, model, address in
-                AskModel(provider: provider, model: model, keys: keychain, compatibleAddress: address)
+                AskModel(provider: provider, model: model, keys: keys(address), compatibleAddress: address)
                     .map { MeetingAskAgent(model: $0) }
             },
             corrector: { provider, model, address in
-                AskModel(provider: provider, model: model, keys: keychain, compatibleAddress: address)
+                AskModel(provider: provider, model: model, keys: keys(address), compatibleAddress: address)
                     .map { ModelTranscriptCorrector(model: $0) }
             })
     }
