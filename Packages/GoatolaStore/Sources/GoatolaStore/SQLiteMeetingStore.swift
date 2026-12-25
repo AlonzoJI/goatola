@@ -218,8 +218,39 @@ public final class SQLiteMeetingStore: MeetingStore {
     public func replaceSegments(_ heard: [HeardSegment], in meetingID: String) async throws {
         guard heard.allSatisfy(\.isFinal) else { throw SQLiteStoreError.draftSegment }
         try await change(meetingID) { db in
+            let old = try Segment.fetch(db, meetingID: meetingID)
             try db.execute(sql: "DELETE FROM segments WHERE meeting_id = ?", arguments: [meetingID])
-            for segment in heard { _ = try Self.insert(db, segment, meetingID) }
+            let new = try heard.map { try Self.insert(db, $0, meetingID) }
+            try Self.carry(CarriedCorrections(from: old, to: new), db, meetingID)
+        }
+    }
+
+    /// Keeps Jared's fixes, and points answers and notes at the new lines.
+    private static func carry(_ carried: CarriedCorrections, _ db: Database, _ meetingID: String) throws {
+        for (id, text) in carried.corrected {
+            try db.execute(sql: "UPDATE segments SET corrected_text = ? WHERE id = ?", arguments: [text, id])
+        }
+        guard !carried.newIDs.isEmpty else { return }
+        for row in try Row.fetchAll(
+            db, sql: "SELECT id, sources_json FROM questions WHERE meeting_id = ?", arguments: [meetingID])
+        {
+            guard let sources: [AnswerSource] = try JSONText.decode(ifPresent: row["sources_json"]) else { continue }
+            let moved = sources.map { source in
+                guard case .transcript(let id, let atMs) = source, let new = carried.newIDs[id] else { return source }
+                return .transcript(segmentID: new, atMs: atMs)
+            }
+            try db.execute(
+                sql: "UPDATE questions SET sources_json = ? WHERE id = ?",
+                arguments: [try JSONText.encode(moved), row["id"] as Int64])
+        }
+        for column in ["enhanced_json", "edited_json"] {
+            let json = try String.fetchOne(db, sql: "SELECT \(column) FROM notes WHERE meeting_id = ?", arguments: [meetingID])
+            guard var note: NoteDocument = try JSONText.decode(ifPresent: json) else { continue }
+            for index in note.blocks.indices {
+                note.blocks[index].segmentIDs = note.blocks[index].segmentIDs.map { carried.newIDs[$0] ?? $0 }
+            }
+            try db.execute(
+                sql: "UPDATE notes SET \(column) = ? WHERE meeting_id = ?", arguments: [try JSONText.encode(note), meetingID])
         }
     }
 
