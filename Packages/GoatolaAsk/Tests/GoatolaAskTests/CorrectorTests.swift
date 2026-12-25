@@ -38,6 +38,21 @@ private func fixes(_ list: (Int, String, String)...) -> FakeAPI.Answer {
         #expect(!Wording.isMishearing("Tuesday", "Friday"))
     }
 
+    @Test(arguments: [
+        ("Sam", "Dana"), ("Priya", "Ben"), ("Google", "Kickoff"), ("agree", "disagree"), ("illegal", "legal"),
+        ("first", "third"), ("fifteenth", "fiftieth"), ("not good but cheap", "good but not cheap"),
+    ])
+    func soundingALittleAlikeIsNotEnough(heard: String, suggested: String) {
+        #expect(!Wording.isMishearing(heard, suggested))
+    }
+
+    @Test func swappingNamesIsNoticed() {
+        #expect(Wording.swapsNames("Shivon", "Siobhan"))
+        #expect(!Wording.swapsNames("supper lee", "Supperly"))
+        #expect(!Wording.swapsNames("Rice", "RICE"))
+        #expect(!Wording.swapsNames("Wick two", "week two"))
+    }
+
     @Test func checksTheWordListFirst() async throws {
         let context = CorrectionContext(wordList: [WordFix(heard: "Supper Lee", correct: "Supperly")])
         let api = FakeAPI(fixes((1, "supper lee", "Supper Leigh"), (1, "rice", "RICE")))

@@ -224,6 +224,28 @@ private struct SwitchingAgent: AskAgent {
         #expect(session.lastFix == nil)
     }
 
+    @Test func oneNameForAnotherIsNotTicked() async throws {
+        let line = Segment(id: 1, meetingID: id, source: .mic, startMs: 0, endMs: 1, text: "Shivon likes rice")
+        let api = FakeAPI(
+            Reply.structured(
+                .openAI,
+                [
+                    "fixes": [
+                        ["line": 1, "heard": "Shivon", "suggested": "Siobhan"], ["line": 1, "heard": "rice", "suggested": "RICE"],
+                    ]
+                ]))
+        var meeting = Sample.live
+        meeting.segments = [line]
+        let store = FakeMeetingStore(meetings: [meeting])
+        let session = CorrectionSession(meetingID: id, store: store, delay: .zero) {
+            ModelTranscriptCorrector(model: api.model(.openAI))
+        }
+        session.select(1, in: [line])
+        await session.looked()
+        #expect(try found(session).map(\.suggested) == ["Siobhan", "RICE"])
+        #expect(session.chosen == ["1-rice"])
+    }
+
     @Test func undoGoesBackOneFixAtATime() async throws {
         await store.saveWord(WordFix(heard: "rice", correct: "Rice"))
         let session = session()
