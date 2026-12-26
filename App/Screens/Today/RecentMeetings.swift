@@ -26,7 +26,7 @@ struct WithRecentMeetings<Content: View>: View {
     var body: some View {
         content(meetings).task {
             do {
-                for try await rows in app.services.store.watchMeetings(MeetingFilter(limit: 10)) {
+                for try await rows in app.services.store.watchMeetings(MeetingFilter(limit: 10, kind: .meetings)) {
                     // The sentence is already about the one being recorded.
                     meetings = .ready(rows.filter { $0.meeting.status != .recording })
                 }

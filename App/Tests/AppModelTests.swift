@@ -22,7 +22,8 @@ struct AppModelTests {
         store = try SQLiteMeetingStore(folder: folder)
         services = Services(
             store: store, folder: folder, recorder: recorder, watcher: FakeWindowWatcher(), calendar: calendar,
-            signIn: GoogleSignIn(secrets: NoSecrets()), keys: FakeKeyStore(), exporter: FakeMarkdownExporter(),
+            signIn: GoogleSignIn(secrets: NoSecrets()), keys: FakeKeyStore(), videos: FakeVideoFetcher(),
+            exporter: FakeMarkdownExporter(),
             writer: { [writer] _, _ in writer }, asker: { _, _, _ in FakeAskAgent() },
             corrector: { _, _, _ in FakeTranscriptCorrector() })
         settings = AppSettings(try #require(UserDefaults(suiteName: "goatola-\(UUID().uuidString)")))

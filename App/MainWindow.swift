@@ -43,6 +43,7 @@ struct MainWindow: View {
         case .live:
             if let recording = app.recording { LiveScreen(recording: recording).id(recording.id) } else { TodayScreen() }
         case .note(let id): NoteScreen(meetingID: id).id(id)
+        case .video(let id): VideoScreen(meetingID: id).id(id)
         case .ask(let id): AskScreen(meetingID: id).id(id)
         }
     }

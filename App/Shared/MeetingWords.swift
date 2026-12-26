@@ -20,8 +20,15 @@ extension MeetingRow {
 }
 
 extension AppModel {
+    /// A video opens on its own page until its note is written.
     func open(_ meeting: Meeting) {
-        page = meeting.id == recording?.id ? .live : .note(meetingID: meeting.id)
+        if meeting.id == recording?.id {
+            page = .live
+        } else if meeting.isVideo, meeting.status != .finished {
+            page = .video(meetingID: meeting.id)
+        } else {
+            page = .note(meetingID: meeting.id)
+        }
     }
 }
 

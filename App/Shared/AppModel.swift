@@ -8,6 +8,8 @@ import Observation
 enum Page: Hashable {
     case setup, today, library, calendarSetup, live, templates
     case note(meetingID: String)
+    /// Rough notes beside a video's transcript.
+    case video(meetingID: String)
     case ask(meetingID: String)
 }
 
@@ -33,6 +35,7 @@ final class AppModel {
 
     private let editor: MeetingEditor
     private var drafts: [String: NoteDraft] = [:]
+    private var roughDrafts: [String: RoughDraft] = [:]
     private var stopping: Task<Void, Never>?
     private var stoppedToQuit: Recording?
     private var launch: Task<Void, Never>?
@@ -176,7 +179,10 @@ final class AppModel {
 
     // MARK: Quitting
 
-    var hasUnsavedWork: Bool { finisher.hasUnsavedWork || drafts.values.contains(where: \.isUnsaved) }
+    var hasUnsavedWork: Bool {
+        finisher.hasUnsavedWork || drafts.values.contains(where: \.isUnsaved)
+            || roughDrafts.values.contains(where: \.isUnsaved)
+    }
 
     /// Stops a recording and saves what was typed. Returns false when something is still only in memory.
     /// The transcript and note are left for the next launch, because macOS will not wait for them.
@@ -184,6 +190,7 @@ final class AppModel {
         if let stopped = await endRecording() { stoppedToQuit = stopped }
         var isSaved = await finisher.saveEverything()
         for draft in drafts.values { isSaved = await draft.saveNow() && isSaved }
+        for draft in roughDrafts.values { isSaved = await draft.saveNow() && isSaved }
         return isSaved
     }
 
@@ -202,6 +209,15 @@ final class AppModel {
         if let draft = drafts[meetingID] { return draft }
         let draft = NoteDraft { [store = services.store] in try await store.saveEditedNote($0, for: meetingID) }
         drafts[meetingID] = draft
+        return draft
+    }
+
+    /// The rough notes of a video. Call `load` on it when the page opens.
+    func roughDraft(for meetingID: String) -> RoughDraft {
+        roughDrafts = roughDrafts.filter { $0.value.isUnsaved || $0.key == meetingID }
+        if let draft = roughDrafts[meetingID] { return draft }
+        let draft = RoughDraft(id: meetingID, store: services.store)
+        roughDrafts[meetingID] = draft
         return draft
     }
 

@@ -13,6 +13,7 @@ struct Services: Sendable {
     var calendar: any CalendarReader
     var signIn: GoogleSignIn
     var keys: any KeyStore
+    var videos: any VideoFetcher
     var exporter: any MarkdownExporter
     /// Returns nil only when another model has no address yet.
     var writer: @Sendable (_ provider: ModelProvider, _ address: URL?) -> (any NoteWriter)?

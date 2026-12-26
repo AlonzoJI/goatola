@@ -6,6 +6,7 @@ import GoatolaKit
 import GoatolaNotes
 import GoatolaScreens
 import GoatolaStore
+import GoatolaVideos
 
 extension Services {
     /// The real parts. Fails only when the library can't be opened.
@@ -26,7 +27,7 @@ enum LiveServices {
         return Services(
             store: store, folder: store.folder, recorder: CaptureRecorder(), watcher: ScreenWatcher(),
             calendar: GoogleCalendarReader(signIn: signIn), signIn: signIn, keys: keychain,
-            exporter: ObsidianExporter(),
+            videos: YouTubeFetcher(), exporter: ObsidianExporter(),
             writer: { NoteWriters.writer(for: $0, keys: keys($1), compatibleAddress: $1) },
             asker: { provider, model, address in
                 AskModel(provider: provider, model: model, keys: keys(address), compatibleAddress: address)

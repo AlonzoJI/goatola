@@ -19,6 +19,7 @@ This layout wins over any path in the spec.
 | `Packages/GoatolaScreens` | Window watching and text reading | screens |
 | `Packages/GoatolaAsk` | Ask and transcript corrections | ask |
 | `Packages/GoatolaTemplates` | Template versions and suggestions | templates |
+| `Packages/GoatolaVideos` | Reading captions from YouTube and pasted transcripts | videos |
 | `App/` | The SwiftUI app. One folder per screen under `App/Screens/`. State and views that screens share are in `App/Shared/`, tested by `App/Tests/`. Open the app with `--sample` to see the sample meeting | assembly and screen agents |
 | `mcp/` | The TypeScript MCP server | mcp |
 | `project.yml` | XcodeGen project | foundation and assembly only |

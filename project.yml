@@ -23,6 +23,7 @@ packages:
   GoatolaScreens: { path: Packages/GoatolaScreens }
   GoatolaAsk: { path: Packages/GoatolaAsk }
   GoatolaTemplates: { path: Packages/GoatolaTemplates }
+  GoatolaVideos: { path: Packages/GoatolaVideos }
 
 targets:
   Goatola:
@@ -42,6 +43,7 @@ targets:
       - package: GoatolaScreens
       - package: GoatolaAsk
       - package: GoatolaTemplates
+      - package: GoatolaVideos
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jaredalonzo.goatola
@@ -71,6 +73,7 @@ targets:
       - package: GoatolaLook
       - package: GoatolaCalendar
       - package: GoatolaAsk
+      - package: GoatolaVideos
     settings:
       base:
         GENERATE_INFOPLIST_FILE: true

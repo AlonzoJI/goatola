@@ -14,7 +14,8 @@ extension Services {
             store: FakeMeetingStore(), folder: StoreFolder(root: .temporaryDirectory.appending(path: "Goatola sample")),
             recorder: FakeMeetingRecorder(), watcher: FakeWindowWatcher(),
             calendar: FakeCalendarReader(events: Sample.events.map(\.movedToToday)),
-            signIn: GoogleSignIn(secrets: SampleSecrets()), keys: FakeKeyStore(), exporter: FakeMarkdownExporter(),
+            signIn: GoogleSignIn(secrets: SampleSecrets()), keys: FakeKeyStore(), videos: FakeVideoFetcher(delay: .seconds(1)),
+            exporter: FakeMarkdownExporter(),
             writer: { _, _ in writer }, asker: { _, _, _ in FakeAskAgent() },
             corrector: { _, _, _ in FakeTranscriptCorrector() })
     }
