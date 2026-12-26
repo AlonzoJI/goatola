@@ -399,8 +399,12 @@ Build the audio package first because it is the only part that could stop the pr
 
 ### Build status
 
-As of December 25, 2026, stages 0 to 7 are in `main`.
+As of December 26, 2026, stages 0 to 8 are in `main`.
 
+- **Built in stage 8.** Add a YouTube video from a link or a pasted transcript, take notes beside its captions and get a finished note whose lines open YouTube at that moment. Ask works on a video. A meeting can have up to 3 videos as background, and a template can keep a copy of one. The MCP server finds and reads videos too.
+- **Fixed in the stage 8 review.** An answer added to the notes from a video or the web no longer counts as something said in the meeting. A name, number or term in capitals that only a video says is dropped from a meeting's note in any language, and a template's copy of a video is treated the same way. Opening a video during a recording asks first, because its sound would be written down as a guest talking.
+- **Limits in stage 8.** An idea from an attached video with no name, number or term in capitals can still get into a note as if it came up in the meeting. Only the prompt prevents that. A true line can also be left out when a video shares its name or number and the transcript spells it differently.
+- **Still to check for videos.** Notes and answers from real models, a private video, captions turned off and what happens when YouTube asks Goatola to prove it is not a bot.
 - **Fixed in the stage 7 review.** A blank model reply can no longer replace a note. Numbers and names the meeting does not support are dropped from notes and Ask. Ask stays closed after a crash or a template change in a real interview, and Claude can’t read that meeting through the MCP server until it ends. Corrections survive a transcript that is written again. Templates take only headings from an approved list. A web search for something Goatola heard asks first.
 - **Limits of the name and number check.** It reads English and checks numbers and names. A made-up claim without either can still get through, and the summary shows no sources.
 
