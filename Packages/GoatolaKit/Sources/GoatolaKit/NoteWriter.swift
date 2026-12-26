@@ -10,10 +10,15 @@ public struct NoteRequest: Sendable, Hashable {
     public var template: TemplateVersion
     public var files: [TemplateFile]
     public var myPart: MyPart?
+    /// Set when the note is about a video.
+    public var video: Video?
+    /// Background only. A note never cites these.
+    public var contextVideos: [ContextVideo]
 
     public init(
         title: String, startedAt: Date, guests: [Guest], raw: RawNotes, segments: [Segment],
-        screens: [Screen], template: TemplateVersion, files: [TemplateFile] = [], myPart: MyPart? = nil
+        screens: [Screen], template: TemplateVersion, files: [TemplateFile] = [], myPart: MyPart? = nil,
+        video: Video? = nil, contextVideos: [ContextVideo] = []
     ) {
         self.title = title
         self.startedAt = startedAt
@@ -24,6 +29,8 @@ public struct NoteRequest: Sendable, Hashable {
         self.template = template
         self.files = files
         self.myPart = myPart
+        self.video = video
+        self.contextVideos = contextVideos
     }
 }
 

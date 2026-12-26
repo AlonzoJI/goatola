@@ -107,13 +107,17 @@ public struct MeetingDetail: Codable, Sendable, Hashable, Identifiable {
     public var notes: MeetingNotes?
     public var screens: [Screen]
     public var questions: [Question]
+    /// Set when this is a video and not a meeting.
+    public var video: Video?
+    /// Videos attached as background, in the order they were added.
+    public var contextVideos: [ContextVideo]
 
     public var id: String { meeting.id }
 
     public init(
         meeting: Meeting, guests: [Guest] = [], folder: Folder? = nil,
         template: TemplateVersion? = nil, segments: [Segment] = [], notes: MeetingNotes? = nil,
-        screens: [Screen] = [], questions: [Question] = []
+        screens: [Screen] = [], questions: [Question] = [], video: Video? = nil, contextVideos: [ContextVideo] = []
     ) {
         self.meeting = meeting
         self.guests = guests
@@ -123,6 +127,8 @@ public struct MeetingDetail: Codable, Sendable, Hashable, Identifiable {
         self.notes = notes
         self.screens = screens
         self.questions = questions
+        self.video = video
+        self.contextVideos = contextVideos
     }
 
     /// False while a meeting records with a template that keeps Ask closed, such as a real interview.

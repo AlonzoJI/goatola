@@ -1,17 +1,28 @@
 import Foundation
 
+public enum MeetingKind: String, Sendable, Hashable, CaseIterable {
+    case meetings
+    case videos
+}
+
 public struct MeetingFilter: Sendable, Hashable {
     public var folderID: String?
     public var templateID: String?
     public var dates: Range<Date>?
     /// Set this for lists on screen. Each row carries its segments, so loading every meeting is slow.
     public var limit: Int?
+    /// Nil for both.
+    public var kind: MeetingKind?
 
-    public init(folderID: String? = nil, templateID: String? = nil, dates: Range<Date>? = nil, limit: Int? = nil) {
+    public init(
+        folderID: String? = nil, templateID: String? = nil, dates: Range<Date>? = nil, limit: Int? = nil,
+        kind: MeetingKind? = nil
+    ) {
         self.folderID = folderID
         self.templateID = templateID
         self.dates = dates
         self.limit = limit
+        self.kind = kind
     }
 }
 
@@ -21,13 +32,16 @@ public struct MeetingRow: Sendable, Hashable, Identifiable {
     public var summary: String?
     /// Enough to draw the small horn.
     public var segments: [Segment]
+    /// Set when this is a video and not a meeting.
+    public var video: Video?
 
     public var id: String { meeting.id }
 
-    public init(meeting: Meeting, summary: String?, segments: [Segment]) {
+    public init(meeting: Meeting, summary: String?, segments: [Segment], video: Video? = nil) {
         self.meeting = meeting
         self.summary = summary
         self.segments = segments
+        self.video = video
     }
 }
 
@@ -71,6 +85,8 @@ public enum StoreError: Error, Sendable, Hashable {
     case notFound(String)
     /// An empty note can't take the place of one with words in it.
     case emptyNote
+    /// A meeting can have `ContextVideo.most` videos.
+    case tooManyVideos
 }
 
 public protocol MeetingStore: Sendable {
@@ -87,6 +103,15 @@ public protocol MeetingStore: Sendable {
     /// True while any meeting records with a template that keeps Ask closed. Ask is then closed for every meeting.
     func isRecordingWithAskClosed() async throws -> Bool
     func watchRecordingWithAskClosed() -> AsyncThrowingStream<Bool, any Error>
+
+    // Videos
+    /// Saves a video and its captions, all or nothing. Changes nothing when the video is already in the library.
+    /// The meeting's ID must be `Video.meetingID(for:)`.
+    func addVideo(_ video: Video, as meeting: Meeting, passages: [CaptionLine]) async throws
+    /// Attaches a video from the library to a meeting as background. Attaching it twice changes nothing.
+    /// Throws `tooManyVideos` when the meeting is full, and `notFound` unless one is a video and the other is not.
+    func attachVideo(_ videoMeetingID: String, to meetingID: String) async throws
+    func detachVideo(_ videoMeetingID: String, from meetingID: String) async throws
 
     // Transcript
     /// Saves a final segment. Drafts are never stored.
@@ -143,10 +168,17 @@ public protocol MeetingStore: Sendable {
 
     // Search and upkeep
     /// May return only the best hits for each meeting. The SQLite store returns up to 20.
-    func search(_ text: String, folderID: String?, dates: Range<Date>?) async throws -> [SearchHit]
+    func search(_ text: String, folderID: String?, dates: Range<Date>?, kind: MeetingKind?) async throws -> [SearchHit]
     /// Call at launch. Marks meetings left in `recording` as `interrupted` and returns them.
     func markInterrupted() async throws -> [Meeting]
     /// Deletes old audio and pictures and returns the IDs of the meetings it changed.
     @discardableResult
     func cleanUp(now: Date, keepDays: Int) async throws -> [String]
+}
+
+extension MeetingStore {
+    /// Searches meetings and videos.
+    public func search(_ text: String, folderID: String?, dates: Range<Date>?) async throws -> [SearchHit] {
+        try await search(text, folderID: folderID, dates: dates, kind: nil)
+    }
 }

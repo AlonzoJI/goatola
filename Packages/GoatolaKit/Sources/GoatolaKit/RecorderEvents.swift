@@ -31,6 +31,11 @@ public struct HeardSegment: Codable, Sendable, Hashable {
         self.rms = rms
     }
 
+    /// A caption from a video. Everything in a video is on the system track, and nobody measured how loud it was.
+    public init(caption: CaptionLine) {
+        self.init(source: .system, startMs: caption.startMs, endMs: caption.endMs, text: caption.text, isFinal: true)
+    }
+
     enum CodingKeys: String, CodingKey {
         case source, startMs, endMs, text, rms
         case isFinal = "final"

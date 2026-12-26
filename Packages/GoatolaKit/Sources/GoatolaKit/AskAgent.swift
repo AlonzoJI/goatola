@@ -4,6 +4,8 @@ public enum AnswerSource: Codable, Sendable, Hashable {
     case transcript(segmentID: Int64, atMs: Int)
     case note(blockID: String)
     case screen(id: Int64, atMs: Int)
+    /// A moment in a video attached to the meeting. An answer about a video itself uses `transcript`.
+    case video(videoID: String, title: String, atMs: Int)
     case web(title: String, url: URL)
 }
 
