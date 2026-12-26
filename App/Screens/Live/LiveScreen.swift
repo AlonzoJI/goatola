@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Rough notes beside the recording. Everything lives in `Recording`, so closing the window loses nothing.
 struct LiveScreen: View {
-    let recording: Recording
+    @Bindable var recording: Recording
     @Environment(AppModel.self) private var app
     @LookScale private var scale
     @State private var title = ""
@@ -50,7 +50,7 @@ struct LiveScreen: View {
             if recording.template?.myPart == .askEachTime, recording.meeting.myPart == nil {
                 PartQuestion(recording: recording)
             }
-            RoughNotesEditor(recording: recording, scale: scale)
+            RoughNotesEditor(text: $recording.notesText, scale: scale)
                 .frame(maxWidth: 580 * scale, minHeight: 60, maxHeight: .infinity)
                 // The editor keeps room for the cursor, so this lines the words up with the headline.
                 .padding(.leading, -NotesTextView.cursorRoom)

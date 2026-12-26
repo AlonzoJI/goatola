@@ -2,17 +2,17 @@ import AppKit
 import GoatolaLook
 import SwiftUI
 
-/// Every change goes straight to `Recording`, which saves it. Nothing else on the screen touches the cursor.
+/// Every change goes straight to whoever owns the text, which saves it. Nothing else on the screen touches the cursor.
 struct RoughNotesEditor: NSViewRepresentable {
-    let recording: Recording
+    @Binding var text: String
     let scale: CGFloat
 
     func makeNSView(context: Context) -> NSScrollView {
         let notes = NotesTextView(scale: scale)
-        notes.string = recording.notesText
+        notes.string = text
         notes.styleLines()
         notes.setSelectedRange(NSRange(location: notes.string.utf16.count, length: 0))
-        notes.onChange = { [recording] in recording.notesText = $0 }
+        notes.onChange = { [$text] in $text.wrappedValue = $0 }
 
         let scroll = NSScrollView()
         scroll.drawsBackground = false
@@ -30,9 +30,9 @@ struct RoughNotesEditor: NSViewRepresentable {
             notes.styleLines()
         }
         // The two differ only when something other than typing changed the notes.
-        if !notes.hasMarkedText(), notes.string != recording.notesText {
+        if !notes.hasMarkedText(), notes.string != text {
             let selection = notes.selectedRange()
-            notes.string = recording.notesText
+            notes.string = text
             notes.styleLines()
             let length = notes.string.utf16.count
             notes.setSelectedRange(NSRange(location: min(selection.location, length), length: 0))
