@@ -160,10 +160,5 @@ final class TemplateEditor {
 }
 
 extension ContextFile {
-    /// Named after the video. The times are left out, because a template's file is never cited.
-    init(video: ContextVideo) {
-        self.init(
-            name: video.title,
-            text: (["A video from the channel \(video.video.channel)", ""] + video.segments.map(\.bestText)).joined(separator: "\n"))
-    }
+    init(video: ContextVideo) { self.init(name: video.title, text: video.copy) }
 }

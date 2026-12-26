@@ -6,12 +6,17 @@ import NaturalLanguage
 /// It compares words, so it can't tell when a sentence says the opposite of its source.
 public struct ClaimCheck: Sendable {
     private let names: Set<String>
+    private let background: Background?
     /// False outside English, where numbers and capital letters work differently. Nothing is checked then.
     private let isEnglish: Bool
 
     /// - Parameter mentioned: Everything a name may come from: the transcript, screens, typed lines, title, guests and files.
-    public init(mentioned: [String]) {
-        names = Set(mentioned.flatMap(Self.words))
+    /// - Parameter background: Words that are no evidence, such as an attached video's. What only they say is found in
+    ///   every language, and so are terms in capitals such as HEART.
+    public init(mentioned: [String], background: [String] = []) {
+        let words = mentioned.flatMap(Self.words)
+        names = Set(words)
+        self.background = background.isEmpty ? nil : Background(background, mentioned: mentioned, words: words)
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(String(mentioned.joined(separator: "\n").prefix(5_000)))
         isEnglish = recognizer.languageHypotheses(withMaximum: 1).allSatisfy { $0.key == .english || $0.value < 0.8 }
@@ -19,9 +24,45 @@ public struct ClaimCheck: Sendable {
 
     /// - Parameter sources: The words the claim cites. Its numbers must be in them.
     public func isSupported(_ claim: String, by sources: [String]) -> Bool {
+        if let background, saysOnlyWhatIsIn(background, claim) { return false }
         guard isEnglish else { return true }
         return Self.claimedNumbers(in: claim).isSubset(of: Self.numbers(in: sources.joined(separator: " ")))
             && namesOnlyPeopleMentioned(claim)
+    }
+
+    // MARK: Background
+
+    private struct Background: Sendable {
+        /// Words and numbers that nobody mentioned outside the background.
+        var words: Set<String>
+        var numbers: Set<Double>
+        /// The first letters of everything mentioned, to tell that PM stands for "product manager".
+        var initials: String
+
+        init(_ background: [String], mentioned: [String], words said: [String]) {
+            words = Set(background.flatMap(ClaimCheck.words)).subtracting(said)
+            numbers = ClaimCheck.numbers(in: background.joined(separator: "\n"))
+                .subtracting(ClaimCheck.numbers(in: mentioned.joined(separator: "\n")))
+            initials = String(said.compactMap(\.first))
+        }
+    }
+
+    private func saysOnlyWhatIsIn(_ background: Background, _ claim: String) -> Bool {
+        if !Self.claimedNumbers(in: claim).isDisjoint(with: background.numbers) { return true }
+        if Self.peopleStartingSentences(in: claim).flatMap(Self.words).contains(where: background.words.contains) { return true }
+        var startsSentence = true
+        for piece in claim.split(whereSeparator: \.isWhitespace) {
+            let isFirst = startsSentence
+            startsSentence = piece.last.map { ".?!:".contains($0) } ?? false
+            for word in piece.split(whereSeparator: { !$0.isLetter && !"'\u{2019}".contains($0) }) {
+                guard word.first?.isUppercase == true, word.count > 1 else { continue }
+                let isTerm = word.filter(\.isLetter).dropLast(word.last == "s" ? 1 : 0).allSatisfy(\.isUppercase)
+                guard isTerm || !isFirst, !Self.words(String(word)).allSatisfy(isMentioned) else { continue }
+                if isTerm, background.initials.contains(word.filter(\.isUppercase).lowercased()) { continue }
+                if Self.words(String(word)).contains(where: background.words.contains) { return true }
+            }
+        }
+        return false
     }
 
     // MARK: Names

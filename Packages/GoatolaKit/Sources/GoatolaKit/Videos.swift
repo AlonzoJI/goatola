@@ -69,3 +69,22 @@ extension MeetingDetail {
         video.map { ContextVideo(meetingID: id, title: meeting.title, video: $0, segments: segments) }
     }
 }
+
+extension ContextVideo {
+    /// Everything the video says, with its title and channel.
+    public var words: [String] { [title, video.channel] + segments.flatMap { [$0.text, $0.bestText] } }
+
+    private static let copyStart = "A video from the channel "
+
+    /// The words a template keeps, without times because a template's file is never cited.
+    public var copy: String {
+        ([Self.copyStart + video.channel, ""] + segments.map(\.bestText)).joined(separator: "\n")
+    }
+
+    static func isCopy(_ text: String) -> Bool { text.hasPrefix(copyStart) }
+}
+
+extension TemplateFile {
+    /// True for the copy of a video's transcript, which is background and not a rubric or a list of names.
+    public var isVideo: Bool { ContextVideo.isCopy(text) }
+}

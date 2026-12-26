@@ -76,11 +76,45 @@ private func reply(_ text: String, cites segments: [Int], kind: String = "line",
     @Test func aNumberOnlyInATemplatesCopyOfAVideoIsRejected() throws {
         var request = withVideo
         request.contextVideos = []
-        request.files = [TemplateFile(templateID: "t", name: "Pricing basics", text: pushy.segments.map(\.text).joined(separator: "\n"))]
+        request.files = [TemplateFile(templateID: "t", name: "Pricing basics", text: pushy.copy)]
         #expect(throws: ReplyProblem.self) { try reply("They would charge $77.", cites: [1]).document(for: request) }
         #expect(throws: ReplyProblem.self) {
             try reply("Talked about the case.", cites: [1], summary: "A price of $77 came up.").document(for: request)
         }
+    }
+
+    @Test func aTemplatesCopyIsTreatedLikeAnAttachedVideo() throws {
+        var request = withVideo
+        request.contextVideos = []
+        request.files = [
+            TemplateFile(templateID: "t", name: "Pricing basics", text: pushy.copy),
+            TemplateFile(templateID: "t", name: "Rubric", text: "Ask Morgan Lee how to score."),
+        ]
+        let input = NotePrompt(request).input
+        let videos = try #require(input.range(of: "<attached_videos>\n")).upperBound
+        #expect(try #require(input.range(of: "octavia")).lowerBound > videos)
+        #expect(try #require(input.range(of: "Morgan")).lowerBound < videos)
+        #expect(input.components(separatedBy: "</attached_videos>").count == 2)
+        for text in ["They talked about what Octavia recommends.", "They used the KANO model."] {
+            #expect(throws: ReplyProblem.self) { try reply(text, cites: [1]).document(for: request) }
+            #expect(throws: ReplyProblem.self) {
+                try reply("Talked about the case.", cites: [1], summary: text).document(for: request)
+            }
+        }
+        // A rubric can still say how a name is spelled.
+        #expect(try reply("They asked Morgan about it.", cites: [1]).document(for: request).blocks.count == 1)
+    }
+
+    @Test func aMeetingInAnotherLanguageIsCheckedAgainstTheVideo() throws {
+        var request = withVideo
+        for index in request.segments.indices {
+            request.segments[index].text = "hablamos de los precios con el equipo y nadie dijo cuanto cuesta"
+            request.segments[index].correctedText = nil
+        }
+        #expect(throws: ReplyProblem.self) {
+            try reply("Octavia dijo que cobraran 77 dolares.", cites: [1]).document(for: request)
+        }
+        #expect(try reply("Hablaron de los precios.", cites: [1]).document(for: request).blocks.count == 1)
     }
 
     @Test func aLineCanNotCiteTheVideo() throws {

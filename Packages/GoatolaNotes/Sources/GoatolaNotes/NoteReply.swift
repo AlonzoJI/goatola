@@ -76,7 +76,7 @@ struct NoteReply: Decodable {
     /// Turns the reply into a note, or throws if it broke a rule.
     /// - Parameter dropsUnsupported: Leaves out added words the sources don't support instead of throwing.
     func document(for request: NoteRequest, dropsUnsupported: Bool = false) throws -> NoteDocument {
-        let claims = ClaimCheck(mentioned: request.everythingMentioned)
+        let claims = ClaimCheck(mentioned: request.everythingMentioned, background: request.background)
         let typed = request.raw.wordedLines
         try checkTypedLines(typed)
 
@@ -247,7 +247,13 @@ extension NoteRequest {
     }
 
     /// Anywhere a name could come from. Files count, because they explain how names are spelled.
-    var everythingMentioned: [String] { evidence + files.flatMap { [$0.name, $0.text] } }
+    /// The copy of a video does not.
+    var everythingMentioned: [String] { evidence + files.filter { !$0.isVideo }.flatMap { [$0.name, $0.text] } }
+
+    /// What the attached videos say, and the template's copies of videos.
+    var background: [String] {
+        contextVideos.flatMap(\.words) + files.filter(\.isVideo).flatMap { [$0.name, $0.text] }
+    }
 
     var hasEnoughToWriteFrom: Bool {
         let heard = segments.map(\.bestText) + screens.compactMap(\.text)

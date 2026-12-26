@@ -100,12 +100,12 @@ struct NotePrompt {
         let guests = request.guests.compactMap(\.name).map(oneLine)
         if !guests.isEmpty { details.append("Guests: \(guests.joined(separator: ", "))") }
 
-        let files = request.files.map { "File: \(oneLine($0.name))\n\(untagged($0.text))" }
+        let files = request.files.filter { !$0.isVideo }.map { "File: \(oneLine($0.name))\n\(untagged($0.text))" }
         // No numbers or times, so there is nothing in them to cite.
         let videos = request.contextVideos.map { video in
             (["Video: \(oneLine(video.title)), from the channel \(oneLine(video.video.channel))"]
                 + video.segments.map { oneLine($0.bestText) }).joined(separator: "\n")
-        }
+        } + request.files.filter(\.isVideo).map { "Video: \(oneLine($0.name))\n\(untagged($0.text))" }
         let transcript = request.segments.enumerated().map { index, segment in
             "[\(index + 1)] \(clock(segment.startMs)) \(segment.speaker(.written)): \(oneLine(segment.bestText))"
         }

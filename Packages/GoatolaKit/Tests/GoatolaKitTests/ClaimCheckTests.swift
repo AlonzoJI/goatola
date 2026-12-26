@@ -38,6 +38,39 @@ import Testing
     ])
     func namesNobodyMentionedAreFound(claim: String) { #expect(!check.isSupported(claim, by: [])) }
 
+    private static let video = ["octavia says charge 77 dollars", "the heart framework has five parts", "as a pm you use rice"]
+
+    @Test(arguments: [
+        "They used the HEART framework.", "HEART framework", "Octavia said to charge more.", "It costs $77.", "They follow Octavia.",
+    ])
+    func whatOnlyTheBackgroundSaysIsFound(claim: String) {
+        let check = ClaimCheck(mentioned: ["they talked about the plan with the product manager"], background: Self.video)
+        #expect(!check.isSupported(claim, by: ["they talked about the plan"]))
+    }
+
+    @Test(arguments: ["The PM liked the plan.", "They talked about the plan.", "The framework came up."])
+    func backgroundTakesNothingFromTheMeeting(claim: String) {
+        let check = ClaimCheck(
+            mentioned: ["they talked about the framework and the plan with the product manager"], background: Self.video)
+        #expect(check.isSupported(claim, by: []))
+    }
+
+    @Test func aTermSaidInTheMeetingIsFineWithBackground() {
+        let check = ClaimCheck(mentioned: ["then i used the heart framework"], background: Self.video)
+        #expect(check.isSupported("They used the HEART framework.", by: []))
+    }
+
+    @Test func backgroundIsCheckedInOtherLanguages() {
+        let spanish = [
+            "Hablamos de los precios con el equipo durante la llamada de ayer.", "Creo que el plan mensual es lo mejor para todos nosotros.",
+        ]
+        let check = ClaimCheck(mentioned: spanish, background: Self.video)
+        for claim in ["Octavia dijo que cobraran 77 dolares.", "Cobrar 77 dolares.", "Hay que usar HEART.", "Lo dijo Octavia."] {
+            #expect(!check.isSupported(claim, by: []))
+        }
+        #expect(check.isSupported("Hablaron del plan mensual.", by: []))
+    }
+
     @Test func otherLanguagesAreNotJudgedByEnglishRules() {
         let german = ClaimCheck(mentioned: ["Wir haben gestern lange über die Preise gesprochen und wollen nächste Woche entscheiden."])
         #expect(german.isSupported("Die Entscheidung über den Monatspreis fällt später.", by: []))

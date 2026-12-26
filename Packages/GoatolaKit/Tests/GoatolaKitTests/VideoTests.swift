@@ -74,6 +74,13 @@ import Testing
         #expect(await store.detail(meeting.id)?.contextVideos == meeting.contextVideos)
     }
 
+    @Test func aTemplatesCopyOfAVideoIsKnown() throws {
+        let video = try #require(Sample.video.asContextVideo)
+        #expect(TemplateFile(templateID: "t", name: video.title, text: video.copy).isVideo)
+        #expect(video.copy.contains(video.segments[3].text))
+        #expect(!TemplateFile(templateID: "t", name: "Rubric", text: "A video helps.").isVideo)
+    }
+
     @Test func theFakeFetcherAnswersOrFails() async throws {
         let video = try await FakeVideoFetcher().video("arj7oStGLkU")
         #expect(video.videoID == "arj7oStGLkU" && !video.passages.isEmpty)
