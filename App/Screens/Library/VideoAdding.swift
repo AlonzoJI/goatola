@@ -92,6 +92,6 @@ enum CopiedLink: Equatable {
     /// Nil when it is anything but a link to a YouTube video.
     @MainActor static func read(_ clipboard: NSPasteboard) -> String? {
         guard let text = clipboard.string(forType: .string) else { return nil }
-        return VideoLink.videoID(in: text) == nil ? nil : text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !VideoLink.isLink(text) ? nil : text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

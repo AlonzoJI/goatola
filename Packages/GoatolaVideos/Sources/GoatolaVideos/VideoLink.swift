@@ -13,6 +13,9 @@ public enum VideoLink {
         return id
     }
 
+    /// Only for a whole link. An ID on its own looks like any 11-letter word, so never take one from the clipboard.
+    public static func isLink(_ text: String) -> Bool { text.contains("/") && videoID(in: text) != nil }
+
     private static let watchHosts: Set = [
         "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com",
         "www.youtube-nocookie.com",

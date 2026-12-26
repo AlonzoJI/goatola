@@ -34,4 +34,10 @@ import Testing
         #expect(VideoLink.videoID(in: id) == id)
         #expect(VideoLink.videoID(in: "https://youtu.be/\(id)") == id)
     }
+
+    @Test func oneCopiedWordIsNotALink() {
+        for word in ["performance", "Interviewer", "arj7oStGLkU"] { #expect(!VideoLink.isLink(word)) }
+        for link in ["https://youtu.be/arj7oStGLkU", "youtube.com/watch?v=arj7oStGLkU"] { #expect(VideoLink.isLink(link)) }
+        #expect(!VideoLink.isLink("https://vimeo.com/12345678901"))
+    }
 }
