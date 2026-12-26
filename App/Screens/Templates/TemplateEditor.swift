@@ -16,7 +16,12 @@ final class TemplateEditor {
 
     let desk: TemplateDesk
 
-    init(store: any MeetingStore) { desk = TemplateDesk(store: store) }
+    private let store: any MeetingStore
+
+    init(store: any MeetingStore) {
+        self.store = store
+        desk = TemplateDesk(store: store)
+    }
 
     var isChanged: Bool {
         guard let draft, let current = page?.current else { return false }
@@ -102,6 +107,15 @@ final class TemplateEditor {
         }
     }
 
+    /// Keeps a copy of the transcript as one of the template's files, so it stays when the video is deleted.
+    func addVideo(_ meetingID: String) async {
+        guard let id = page?.template.id else { return }
+        await keepingDraft {
+            guard let video = try await self.store.detail(meetingID)?.asContextVideo else { throw StoreError.notFound(meetingID) }
+            try await self.desk.addFile(ContextFile(video: video), to: id)
+        }
+    }
+
     func removeFile(named name: String) async {
         guard let id = page?.template.id else { return }
         await keepingDraft { try await self.desk.removeFile(named: name, from: id) }
@@ -142,5 +156,14 @@ final class TemplateEditor {
             if !(error is CancellationError) { problem = failure }
             return false
         }
+    }
+}
+
+extension ContextFile {
+    /// Named after the video. The times are left out, because a template's file is never cited.
+    init(video: ContextVideo) {
+        self.init(
+            name: video.title,
+            text: (["A video from the channel \(video.video.channel)", ""] + video.segments.map(\.bestText)).joined(separator: "\n"))
     }
 }

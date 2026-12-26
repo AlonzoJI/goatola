@@ -2,7 +2,7 @@ import GoatolaKit
 import GoatolaLook
 import SwiftUI
 
-/// The title, template and part, opened from the headline.
+/// The title, template, part and videos, opened from the headline.
 struct MeetingDetailsForm: View {
     let recording: Recording
     @Binding var title: String
@@ -10,8 +10,27 @@ struct MeetingDetailsForm: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @LookScale private var scale
+    @State private var height: CGFloat = 0
 
     var body: some View {
+        ScrollView {
+            fields.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        // As tall as the fields, until that would not fit on a small screen.
+        .frame(width: 340 * min(scale, 1.6), height: min(height, 680))
+        .foregroundStyle(.look(.ink))
+        .background(.look(.ground))
+        .onDisappear {
+            Task {
+                await recording.rename(title)
+                // An empty title is not kept.
+                title = recording.meeting.title
+            }
+        }
+    }
+
+    private var fields: some View {
         VStack(alignment: .leading, spacing: 20) {
             TextField("Title", text: $title)
                 .textFieldStyle(.plain).textStyle(.control)
@@ -31,18 +50,10 @@ struct MeetingDetailsForm: View {
                     part("Candidate", .candidate)
                 }
             }
+            VideoContext(meetingID: recording.id)
         }
         .padding(24)
-        .frame(width: 340 * min(scale, 1.6), alignment: .leading)
-        .foregroundStyle(.look(.ink))
-        .background(.look(.ground))
-        .onDisappear {
-            Task {
-                await recording.rename(title)
-                // An empty title is not kept.
-                title = recording.meeting.title
-            }
-        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func group(_ name: String, @ViewBuilder choices: () -> some View) -> some View {
