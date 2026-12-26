@@ -27,7 +27,10 @@ public struct ClaimCheck: Sendable {
     // MARK: Names
 
     /// Capitalized words inside a sentence are names, because notes are written in sentence case.
+    /// Every sentence starts with a capital, so its first word only counts when macOS takes it for a person's name.
     private func namesOnlyPeopleMentioned(_ claim: String) -> Bool {
+        guard Self.peopleStartingSentences(in: claim).allSatisfy({ Self.words($0).allSatisfy(isMentioned) })
+        else { return false }
         var startsSentence = true
         for piece in claim.split(whereSeparator: \.isWhitespace) {
             let endsSentence = piece.last.map { ".?!:".contains($0) } ?? false
@@ -39,6 +42,19 @@ public struct ClaimCheck: Sendable {
             }
         }
         return true
+    }
+
+    private static func peopleStartingSentences(in claim: String) -> [String] {
+        let tagger = NLTagger(tagSchemes: [.nameType])
+        tagger.string = claim
+        tagger.setLanguage(.english, range: claim.startIndex..<claim.endIndex)
+        var people: [String] = []
+        claim.enumerateSubstrings(in: claim.startIndex..., options: .bySentences) { _, sentence, _, _ in
+            guard let start = claim[sentence].firstIndex(where: \.isLetter) else { return }
+            let (tag, word) = tagger.tag(at: start, unit: .word, scheme: .nameType)
+            if tag == .personalName, claim[start].isUppercase, !isShorthand(claim[word]) { people.append(String(claim[word])) }
+        }
+        return people
     }
 
     private func isMentioned(_ word: String) -> Bool {

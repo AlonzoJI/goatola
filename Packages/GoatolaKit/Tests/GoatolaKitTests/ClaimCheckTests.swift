@@ -28,10 +28,14 @@ import Testing
         #expect(!check.isSupported(claim, by: [source]))
     }
 
-    @Test(arguments: ["Asked Sam about pricing.", "Said Supperly's plan was fine. Then they stopped.", "The PM wants an API.", "He thinks I'm right."])
+    @Test(arguments: ["Asked Sam about pricing.", "Said Supperly's plan was fine. Then they stopped.", "The PM wants an API.", "He thinks I'm right.",
+        "Sam explained the plan.", "Priya’s plan won. Will send it later.", "Mark it as done.", "Pricing came first.",
+    ])
     func namesFromTheMeetingAreFine(claim: String) { #expect(check.isSupported(claim, by: [])) }
 
-    @Test(arguments: ["The offer from Acme was rejected.", "Then Dana Whitfield joined.", "Asked Sam Whitfield."])
+    @Test(arguments: ["The offer from Acme was rejected.", "Then Dana Whitfield joined.", "Asked Sam Whitfield.",
+        "Dana explained the five kinds.", "They stopped. Lenny said to start small.",
+    ])
     func namesNobodyMentionedAreFound(claim: String) { #expect(!check.isSupported(claim, by: [])) }
 
     @Test func otherLanguagesAreNotJudgedByEnglishRules() {
