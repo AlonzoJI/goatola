@@ -24,8 +24,9 @@ claude
 | 5 | `Read prompts/5-assemble.md and do it.` | 1 |
 | 6 | `Read prompts/6-start.md and do it.` | 2 |
 | 7 | `Read prompts/7-review.md and do it.` | 4 |
+| 8 | `Read prompts/8-videos.md and do it.` | 3 |
 
-Stages 0 to 5 are in `main`, so stage 6 is next. `docs/SPEC.md` lists what is built and what is not under Build status.
+Stages 0 to 7 are in `main`, so stage 8 is next. `docs/SPEC.md` lists what is built and what is not under Build status.
 
 Start a new session for each stage by typing `/clear` first.
 

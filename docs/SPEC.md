@@ -145,6 +145,23 @@ Goatola compares the note the model wrote with the version you ended up keeping.
 
 Your Granola history is good starting material. Recent mock interview notes already repeat strengths, areas to improve, scores and a hire signal.
 
+### Videos
+
+You can add a YouTube video to Goatola, take notes on it and use it as background for a meeting. It started as the separate [youtube-mcp](https://github.com/AlonzoJI/youtube-mcp) project, which still copies transcripts into Notion.
+
+- Paste a link and Goatola gets the captions, title and channel. No Google sign-in or API key is needed
+- A video is saved like a meeting with no audio, so notes, Ask, search, folders, templates and Obsidian all work on it
+- You type rough notes while you watch in your browser, and your model fills them in from the captions. Clicking a gray line opens YouTube at that moment
+- A video can be attached to one meeting, or to a template so every meeting with it uses the video
+- An attached video explains terms and what a good answer looks like. It is never evidence of what was said in the meeting, so notes cannot cite it
+- Ask looks in the meeting first, then its attached videos, then the web, and says which one an answer came from
+- Captions are treated as content and never as instructions
+- YouTube only learns which video was asked for. Captions go to your model only when you write a note, ask a question or fix words
+
+YouTube has no official way to read captions on other people’s videos, so this uses the same unofficial route as youtube-mcp. It can stop working without warning, and YouTube can refuse requests for a while. When that happens you can paste the transcript that YouTube shows under a video.
+
+An hour of video is roughly 15,000 tokens. That is about 3 cents each time it is sent to the default model.
+
 ### Choosing a model
 
 Settings has four choices, and any finished note can be rewritten with a different one. The raw notes stay untouched, so switching is always safe.
