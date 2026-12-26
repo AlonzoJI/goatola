@@ -3,6 +3,8 @@ import Foundation
 /// Keeps everything in memory. Starts with the sample library unless told otherwise.
 public actor FakeMeetingStore: MeetingStore {
     private var details: [String: MeetingDetail]
+    /// The videos attached to each meeting, by the ID they are saved under.
+    private var attached: [String: [String]]
     private var words: [String: WordFix] = [:]
     private var folderList: [Folder]
     private var templateList: [Template]
@@ -15,6 +17,12 @@ public actor FakeMeetingStore: MeetingStore {
 
     public init(meetings: [MeetingDetail] = Sample.library) {
         details = Dictionary(uniqueKeysWithValues: meetings.map { ($0.id, $0) })
+        attached = Dictionary(uniqueKeysWithValues: meetings.map { ($0.id, $0.contextVideos.map(\.meetingID)) })
+        for video in meetings.flatMap(\.contextVideos) where details[video.meetingID] == nil {
+            details[video.meetingID] = MeetingDetail(
+                meeting: Meeting(id: video.meetingID, title: video.title, startedAt: Sample.now, status: .transcribed),
+                segments: video.segments, video: video.video)
+        }
         folderList = Sample.folders
         templateList = Sample.templates
         versions = Sample.templateVersions
@@ -31,9 +39,13 @@ public actor FakeMeetingStore: MeetingStore {
                 (filter.folderID == nil || detail.meeting.folderID == filter.folderID)
                     && (filter.templateID == nil || detail.meeting.templateID == filter.templateID)
                     && (filter.dates?.contains(detail.meeting.startedAt) ?? true)
+                    && (filter.kind == nil || (filter.kind == .videos) == (detail.video != nil))
             }
             .sorted { $0.meeting.startedAt > $1.meeting.startedAt }
-            .map { MeetingRow(meeting: $0.meeting, summary: $0.notes?.best?.summary, segments: $0.segments) }
+            .map {
+                MeetingRow(
+                    meeting: $0.meeting, summary: $0.notes?.best?.summary, segments: $0.segments, video: $0.video)
+            }
         return filter.limit.map { Array(rows.prefix($0)) } ?? rows
     }
 
@@ -43,6 +55,7 @@ public actor FakeMeetingStore: MeetingStore {
         detail.template = versions.first {
             $0.templateID == detail.meeting.templateID && $0.version == detail.meeting.templateVersion
         }
+        detail.contextVideos = attached[meetingID, default: []].compactMap { details[$0]?.asContextVideo }
         return detail
     }
 
@@ -56,6 +69,8 @@ public actor FakeMeetingStore: MeetingStore {
 
     public func deleteMeeting(_ meetingID: String) {
         details[meetingID] = nil
+        attached[meetingID] = nil
+        for id in attached.keys { attached[id]?.removeAll { $0 == meetingID } }
         changed()
     }
 
@@ -111,6 +126,30 @@ public actor FakeMeetingStore: MeetingStore {
     private func newID() -> Int64 {
         nextID += 1
         return nextID
+    }
+
+    // MARK: Videos
+
+    public func addVideo(_ video: Video, as meeting: Meeting, passages: [CaptionLine]) {
+        guard details[meeting.id] == nil else { return }
+        details[meeting.id] = MeetingDetail(
+            meeting: meeting, segments: passages.map { makeSegment(HeardSegment(caption: $0), meeting.id) }, video: video)
+        changed()
+    }
+
+    public func attachVideo(_ videoMeetingID: String, to meetingID: String) throws {
+        guard details[videoMeetingID]?.video != nil else { throw StoreError.notFound(videoMeetingID) }
+        guard let meeting = details[meetingID], meeting.video == nil else { throw StoreError.notFound(meetingID) }
+        let videos = attached[meetingID, default: []]
+        guard !videos.contains(videoMeetingID) else { return }
+        guard videos.count < ContextVideo.most else { throw StoreError.tooManyVideos }
+        attached[meetingID] = videos + [videoMeetingID]
+        changed()
+    }
+
+    public func detachVideo(_ videoMeetingID: String, from meetingID: String) {
+        attached[meetingID]?.removeAll { $0 == videoMeetingID }
+        changed()
     }
 
     // MARK: Transcript
@@ -281,8 +320,8 @@ public actor FakeMeetingStore: MeetingStore {
 
     // MARK: Search and upkeep
 
-    public func search(_ text: String, folderID: String?, dates: Range<Date>?) -> [SearchHit] {
-        meetings(MeetingFilter(folderID: folderID, dates: dates)).flatMap { row -> [SearchHit] in
+    public func search(_ text: String, folderID: String?, dates: Range<Date>?, kind: MeetingKind?) -> [SearchHit] {
+        meetings(MeetingFilter(folderID: folderID, dates: dates, kind: kind)).flatMap { row -> [SearchHit] in
             guard let detail = details[row.id] else { return [] }
             let title = detail.meeting.title
             let notes = (detail.notes?.best?.blocks.map(\.text) ?? detail.notes?.raw.lines.map(\.text) ?? [])

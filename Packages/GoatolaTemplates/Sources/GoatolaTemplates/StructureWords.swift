@@ -48,8 +48,8 @@ enum StructureWords {
         references, reflections, requests, requirements, research, resources, results, retrospective, review, risks, roadmap,
         role, scenario, schedule, scope, score, scores, scoring, situation, skills, solutions, sources, standout moments,
         status, status updates, story, strategy, strengths, strengths and weaknesses, structure, style, suggestions, summary,
-        support, takeaways, tasks, team, teamwork, technical, tell me about yourself, terms, themes, things to improve, things
-        to remember, timeline, to do, todo, tone, topics, topics covered, tradeoffs, trade-offs, trends, updates, user
+        support, takeaways, tasks, team, teamwork, technical, tell me about yourself, terms, terms and frameworks, themes, things to improve, things
+        to remember, things to try, timeline, to do, todo, tone, topics, topics covered, tradeoffs, trade-offs, trends, updates, user
         research, users, values, vision, vocabulary, weaknesses, what changed, what I learned, what to improve, what to send,
         what to work on, what we decided, what we discussed, what went well, what went wrong, where I got stuck, why this
         company, why this role, wrap-up

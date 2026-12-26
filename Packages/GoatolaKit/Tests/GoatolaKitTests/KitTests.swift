@@ -115,8 +115,8 @@ import Testing
         #expect(try await updates.next()??.segments == [segment])
 
         await store.setCorrections([segment.id: "week two"])
-        #expect(await store.search("week two", folderID: nil, dates: nil).first?.atMs == 0)
-        #expect(await store.search("wick two", folderID: nil, dates: nil).isEmpty)
+        #expect(try await store.search("week two", folderID: nil, dates: nil).first?.atMs == 0)
+        #expect(try await store.search("wick two", folderID: nil, dates: nil).isEmpty)
         await store.setCorrections([segment.id: nil])
         #expect(await store.detail("a")?.segments.first?.correctedText == nil)
         #expect(await store.markInterrupted().map(\.status) == [.interrupted])

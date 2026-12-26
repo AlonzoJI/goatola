@@ -178,8 +178,8 @@ public enum Sample {
             startedAt: date(9, 11, 0), minutes: 44, folder: folders[2], template: 2),
     ]
 
-    /// Every finished meeting, newest first.
-    public static let library = [otherMeetings[0], meeting, otherMeetings[1], otherMeetings[2]]
+    /// Every finished meeting and one video, newest first.
+    public static let library = [otherMeetings[0], meeting, otherMeetings[1], otherMeetings[2], video]
 
     private static func short(
         id: String, title: String, summary: String, startedAt: Date, minutes: Int, folder: Folder, template: Int,
@@ -249,6 +249,7 @@ public enum Sample {
         Template(id: "real-interview", name: "Real interview recap"),
         Template(id: "general-meeting", name: "General meeting"),
         Template(id: "lecture", name: "Lecture"),
+        Template(id: "video-notes", name: "Video notes"),
     ]
 
     public static let templateVersions = [
@@ -276,6 +277,7 @@ public enum Sample {
             persona: "A student who will study from these notes.",
             myPart: .none, sections: sections(["Main ideas", "Examples", "Questions to look up"]),
             askLive: true, createdAt: date(1, 9, 0)),
+        videoNotes,
     ]
 
     private static func sections(_ titles: [String]) -> [TemplateSection] {
