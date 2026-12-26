@@ -21,8 +21,9 @@ public struct ObsidianExporter: MarkdownExporter {
         // A file name can hold 255 bytes, and the date, number and ending need some of them.
         while title.utf8.count > 200 { title.removeLast() }
         title = title.trimmingCharacters(in: CharacterSet(charactersIn: " ."))
+        let untitled = detail.video == nil ? "Meeting" : "Video"
         let ending = copy == 1 ? "" : " \(copy)"
-        return "\(day(detail.meeting.startedAt)) \(title.isEmpty ? "Meeting" : title)\(ending).md"
+        return "\(day(detail.meeting.startedAt)) \(title.isEmpty ? untitled : title)\(ending).md"
     }
 
     private func day(_ date: Date) -> String {
@@ -42,13 +43,14 @@ public struct ObsidianExporter: MarkdownExporter {
         var sections = [properties(for: detail)]
         let note = body(for: detail)
         if !note.isEmpty { sections.append(note) }
-        if includeTranscript, !detail.segments.isEmpty { sections.append(transcript(detail.segments)) }
+        if includeTranscript, !detail.segments.isEmpty { sections.append(transcript(detail)) }
         return sections.joined(separator: "\n\n") + "\n"
     }
 
     private func properties(for detail: MeetingDetail) -> String {
         let meeting = detail.meeting
         var lines = ["---", "title: \(yaml(meeting.title))", "date: \(minute(meeting.startedAt))"]
+        if let video = detail.video { lines += ["url: \(yaml(video.url.absoluteString))", "channel: \(yaml(video.channel))"] }
         if let endedAt = meeting.endedAt {
             lines.append("duration: \(max(1, Int((endedAt.timeIntervalSince(meeting.startedAt) / 60).rounded())))")
         }
@@ -108,7 +110,7 @@ public struct ObsidianExporter: MarkdownExporter {
             if block.kind == .nextStep {
                 if let owner = block.owner { line += " (\(inert(owner.onOneLine)))" }
             } else if block.author == .ai, let start = block.segmentIDs.compactMap({ starts[$0] }).last {
-                line += " (\(clock(start)))"
+                line += " (\(time(start, in: detail.video)))"
             }
             lines.append(line)
         }
@@ -117,14 +119,19 @@ public struct ObsidianExporter: MarkdownExporter {
 
     private func capitalized(_ text: String) -> String { text.prefix(1).uppercased() + text.dropFirst() }
 
+    /// In a video it opens YouTube at that second.
+    private func time(_ ms: Int, in video: Video?) -> String {
+        video.map { "[\(clock(ms))](\($0.url(atMs: ms).absoluteString))" } ?? clock(ms)
+    }
+
     /// Stops words from a model or a call from becoming links, HTML or pictures that load from the web.
     private func inert(_ text: String) -> String {
         text.replacing("\\", with: "\\\\").replacing("[", with: "\\[").replacing("<", with: "\\<")
     }
 
     /// The minus sign keeps an Obsidian callout collapsed. Other apps show it as a quote.
-    private func transcript(_ segments: [Segment]) -> String {
-        let lines = segments.map { "> **\($0.speaker(.written))** (\(clock($0.startMs))) \(inert($0.bestText.onOneLine))" }
+    private func transcript(_ detail: MeetingDetail) -> String {
+        let lines = detail.segments.map { "> **\($0.speaker(.written))** (\(time($0.startMs, in: detail.video))) \(inert($0.bestText.onOneLine))" }
         return (["> [!quote]- Transcript"] + lines).joined(separator: "\n>\n")
     }
 

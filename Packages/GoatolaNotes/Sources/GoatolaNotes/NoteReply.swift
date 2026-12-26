@@ -113,12 +113,12 @@ struct NoteReply: Decodable {
         }
         if dropsUnsupported { result = Self.withoutEmptyHeadings(result) }
         guard !result.isEmpty || !request.hasEnoughToWriteFrom else {
-            throw ReplyProblem("The note was empty, but the meeting was not.")
+            throw ReplyProblem("The note was empty, but the \(request.subject) was not.")
         }
         var summary = summary.onOneLine.trimmingCharacters(in: .whitespaces)
-        if !claims.isSupported(summary, by: request.everythingMentioned) {
+        if !claims.isSupported(summary, by: request.evidence) {
             guard dropsUnsupported else {
-                throw ReplyProblem("The summary has a number or a name that is not in the meeting.")
+                throw ReplyProblem("The summary has a number or a name that is not in the \(request.subject).")
             }
             summary = ""
         }
@@ -138,7 +138,7 @@ struct NoteReply: Decodable {
     ) -> ReplyProblem? {
         guard block.kind != .heading else {
             if request.template.sections.contains(where: { $0.title.lowercased() == text.lowercased() }) { return nil }
-            return text.split(separator: " ").count <= Self.longestHeading && claims.isSupported(text, by: request.everythingMentioned)
+            return text.split(separator: " ").count <= Self.longestHeading && claims.isSupported(text, by: request.evidence)
                 ? nil : ReplyProblem("An added heading says too much. Use a few words that name a topic.")
         }
         guard block.segments?.count ?? 0 <= Self.mostSources else {
@@ -197,7 +197,9 @@ struct NoteReply: Decodable {
             id: id, author: .ai, kind: block.kind.noteKind, text: text, indent: parent?.indent ?? 0,
             extendsBlockID: parent.map(Self.blockID), segmentIDs: cited.map(\.id),
             screenIDs: screenNumbers.map { request.screens[$0 - 1].id },
-            owner: block.kind == .nextStep ? Self.supportedOwner(block.owner, cited: cited, guests: request.guests) : nil)
+            // Nobody in a video can take something on for Jared.
+            owner: block.kind == .nextStep && request.video == nil
+                ? Self.supportedOwner(block.owner, cited: cited, guests: request.guests) : nil)
     }
 
     private static func blockID(for line: RawLine) -> String { "user-\(line.id)" }
@@ -233,12 +235,19 @@ extension NoteRequest {
     /// A few words, such as a greeting before a call drops, can honestly give an empty note.
     private static let fewestWords = 40
 
-    /// Anywhere a name could come from. Files count, because they explain how names are spelled.
-    var everythingMentioned: [String] {
+    /// For words a person can read when a note is refused.
+    var subject: String { video == nil ? "meeting" : "video" }
+
+    /// Everything that shows what happened, and so the only place a number can come from.
+    /// Files are left out, because one can be the copy of a video. Attached videos are never evidence.
+    var evidence: [String] {
         segments.flatMap { [$0.text, $0.bestText] } + screens.compactMap(\.text) + raw.lines.map(\.text)
-            + guests.flatMap { [$0.name, $0.email].compactMap(\.self) } + [title] + files.flatMap { [$0.name, $0.text] }
+            + guests.flatMap { [$0.name, $0.email].compactMap(\.self) } + [title, video?.channel].compactMap(\.self)
             + template.sections.map(\.title)
     }
+
+    /// Anywhere a name could come from. Files count, because they explain how names are spelled.
+    var everythingMentioned: [String] { evidence + files.flatMap { [$0.name, $0.text] } }
 
     var hasEnoughToWriteFrom: Bool {
         let heard = segments.map(\.bestText) + screens.compactMap(\.text)
