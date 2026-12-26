@@ -221,6 +221,22 @@ final class AppModel {
         return draft
     }
 
+    /// Uses the newest version of the template. Nobody in a video plays a part, so that is never asked.
+    func useTemplate(_ template: Template, forVideo meetingID: String) async {
+        do {
+            guard let version = try await services.store.templateVersions(template.id).first else {
+                throw StoreError.notFound(template.id)
+            }
+            try await editor.change(meetingID) {
+                $0.templateID = version.templateID
+                $0.templateVersion = version.version
+                $0.myPart = nil
+            }
+        } catch {
+            notice = "The template could not be changed. Check that this Mac has free space, then try again."
+        }
+    }
+
     /// Pass nil to take the meeting out of its folder.
     func move(_ meetingID: String, to folder: Folder?) async {
         do { try await editor.change(meetingID) { $0.folderID = folder?.id } } catch {

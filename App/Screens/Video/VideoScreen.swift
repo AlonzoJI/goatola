@@ -155,21 +155,3 @@ enum VideoWords {
         return "\(video.channel), \(length.replacing(" ", with: "\u{00A0}"))."
     }
 }
-
-extension AppModel {
-    /// Uses the newest version of the template. Nobody in a video plays a part, so that is never asked.
-    func useTemplate(_ template: Template, forVideo meetingID: String) async {
-        do {
-            guard let version = try await services.store.templateVersions(template.id).first else {
-                throw StoreError.notFound(template.id)
-            }
-            try await MeetingEditor(store: services.store).change(meetingID) {
-                $0.templateID = version.templateID
-                $0.templateVersion = version.version
-                $0.myPart = nil
-            }
-        } catch {
-            notice = "The template could not be changed. Check that this Mac has free space, then try again."
-        }
-    }
-}

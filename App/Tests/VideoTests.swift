@@ -82,6 +82,16 @@ struct VideoTests {
         #expect(try await store.detail(id) != nil)
     }
 
+    @Test func aTemplateAndAFolderChangedTogetherBothStay() async throws {
+        try await app.addVideo(link)
+        let lecture = try #require(try await store.templates().first { $0.id == "lecture" })
+        async let template: Void = app.useTemplate(lecture, forVideo: id)
+        async let folder: Void = app.move(id, toFolderNamed: "Interviews")
+        _ = await (template, folder)
+        let detail = try await saved()
+        #expect(detail.meeting.templateID == "lecture" && detail.folder?.name == "Interviews")
+    }
+
     // MARK: Notes
 
     @Test func roughNotesAreKeptWhenThePageClosesOrGoatolaQuits() async throws {

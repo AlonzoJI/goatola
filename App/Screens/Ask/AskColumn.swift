@@ -54,6 +54,15 @@ struct AskColumn: View {
         .accessibilityLabel("Ask")
     }
 
+    private var prompt: String { detail.video == nil ? "Ask about this meeting" : "Ask about this video" }
+
+    /// Attached videos were asked too, so they are named when there are any.
+    private var missing: String {
+        if detail.video != nil { return "The video does not answer this." }
+        return detail.contextVideos.isEmpty
+            ? "The meeting does not answer this." : "The meeting and its videos do not answer this."
+    }
+
     // MARK: Answers
 
     private var answers: some View {
@@ -67,7 +76,7 @@ struct AskColumn: View {
                 AskHeadline(pending.question, detail: "Looking for an answer.")
             } else if let waiting = ask.waitingToSearch {
                 VStack(alignment: .leading, spacing: 12) {
-                    AskHeadline(waiting.question, detail: "The meeting does not answer this. Search the web with these exact words?")
+                    AskHeadline(waiting.question, detail: "\(missing) Search the web with these exact words?")
                     HStack(spacing: 8) {
                         Button("Search the web") { Task { await ask.searchForHeard() } }
                         Button("Don’t search") { ask.leaveHeard() }
@@ -113,11 +122,11 @@ struct AskColumn: View {
             HStack(spacing: 8) {
                 TextField("", text: $question)
                     .textFieldStyle(.plain)
-                .accessibilityLabel("Ask about this meeting")
+                .accessibilityLabel(prompt)
                 // The usual prompt ignores its color on macOS.
                 .background(alignment: .leading) {
                     if question.isEmpty {
-                        Text("Ask about this meeting").foregroundStyle(.look(.gray)).lineLimit(1)
+                        Text(prompt).foregroundStyle(.look(.gray)).lineLimit(1)
                             .accessibilityHidden(true)
                     }
                 }

@@ -18,6 +18,6 @@ enum RewriteRules {
         }
         if notes.edited != nil { words.append("Your edits to this note will be lost when the new one is ready.") }
         guard !words.isEmpty else { return nil }
-        return (words + ["What you typed in the meeting stays."]).joined(separator: " ")
+        return (words + ["Your rough notes stay."]).joined(separator: " ")
     }
 }
