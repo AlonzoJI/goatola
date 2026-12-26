@@ -19,6 +19,7 @@ struct AnswerView: View {
     let onShow: (_ atMs: Int, _ segmentID: Segment.ID?) -> Void
     let onOpenNotes: () -> Void
     @Environment(\.openURL) private var openURL
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -107,7 +108,7 @@ struct AnswerView: View {
             case .video(let videoID, let title, let atMs):
                 let time = LookFormat.clock(atMs)
                 return Place(lead: "", text: "\(title) at \(time)", label: "Open \(title) on YouTube at \(time)") {
-                    openURL(Video.link(to: videoID, atMs: atMs))
+                    app.watch(Video.link(to: videoID, atMs: atMs))
                 }
             case .web(let title, let url):
                 let site = Self.site(title, url)

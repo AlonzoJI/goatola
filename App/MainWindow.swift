@@ -31,6 +31,7 @@ struct MainWindow: View {
         }
         .foregroundStyle(.look(.ink))
         .background(.look(.ground))
+        .modifier(AsksBeforeWatching(opener: app.videoOpener))
     }
 
     @ViewBuilder private var page: some View {

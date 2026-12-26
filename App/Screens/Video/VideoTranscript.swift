@@ -6,7 +6,7 @@ import SwiftUI
 struct VideoTranscript: View {
     let segments: [Segment]
     let video: Video
-    @Environment(\.openURL) private var openURL
+    @Environment(AppModel.self) private var app
     @LookScale private var scale
 
     var body: some View {
@@ -39,7 +39,7 @@ struct VideoTranscript: View {
     }
 
     private func time(_ ms: Int) -> some View {
-        Button { openURL(video.url(atMs: ms)) } label: {
+        Button { app.watch(video.url(atMs: ms)) } label: {
             Text(LookFormat.clock(ms)).textStyle(.detail).monospacedDigit().underline()
                 .foregroundStyle(.look(.gray)).lineLimit(1).fixedSize()
                 .contentShape(Rectangle())

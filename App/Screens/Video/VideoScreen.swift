@@ -6,7 +6,6 @@ import SwiftUI
 struct VideoScreen: View {
     let meetingID: String
     @Environment(AppModel.self) private var app
-    @Environment(\.openURL) private var openURL
     @LookScale private var scale
     @State private var detail: MeetingDetail?
     @State private var draft: RoughDraft?
@@ -65,7 +64,7 @@ struct VideoScreen: View {
         FolderMenu(meetingID: meetingID, folder: detail.folder)
         TemplateMenu(chosenID: detail.meeting.templateID) { choose($0) }.disabled(isWriting)
         Button { app.page = .ask(meetingID: meetingID) } label: { link("Transcript and Ask", .gray) }
-        Button { openURL(video.url) } label: { link("Watch on YouTube", .ink) }
+        Button { app.watch(video.url) } label: { link("Watch on YouTube", .ink) }
             .help("Opens the video in your browser")
     }
 

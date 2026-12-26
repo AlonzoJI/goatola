@@ -92,6 +92,23 @@ struct VideoTests {
         #expect(detail.meeting.templateID == "lecture" && detail.folder?.name == "Interviews")
     }
 
+    // MARK: Watching
+
+    @Test func aVideoOpensAtOnceUnlessAMeetingIsRecording() throws {
+        var opened: [URL] = []
+        let opener = VideoOpener { opened.append($0) }
+        let link = Video.link(to: "arj7oStGLkU", atMs: 5_000)
+        opener.watch(link, isRecording: false)
+        #expect(opened == [link] && opener.waiting == nil)
+        opener.watch(link, isRecording: true)
+        #expect(opened.count == 1 && opener.waiting == link)
+        opener.cancel()
+        #expect(opened.count == 1 && opener.waiting == nil)
+        opener.watch(link, isRecording: true)
+        opener.openAnyway()
+        #expect(opened.count == 2 && opener.waiting == nil)
+    }
+
     // MARK: Notes
 
     @Test func roughNotesAreKeptWhenThePageClosesOrGoatolaQuits() async throws {

@@ -8,7 +8,6 @@ import SwiftUI
 struct AddVideoForm: View {
     @Bindable var adding: VideoAdding
     @Environment(AppModel.self) private var app
-    @Environment(\.openURL) private var openURL
     @LookScale private var scale
     @State private var copied: CopiedLink?
     @FocusState private var focus: Field?
@@ -130,7 +129,7 @@ struct AddVideoForm: View {
                     .buttonStyle(.look(.main, size: .regular))
                     .disabled(!adding.canAdd || adding.transcript.allSatisfy(\.isWhitespace))
                 if let id = VideoLink.videoID(in: adding.link) {
-                    Button("Open the video") { openURL(Video.link(to: id)) }
+                    Button("Open the video") { app.watch(Video.link(to: id)) }
                         .buttonStyle(.look(.quiet, size: .regular))
                 }
             }

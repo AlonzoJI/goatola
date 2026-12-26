@@ -26,7 +26,7 @@ struct NoteSourcePane: View {
     let playback: Playback
     /// Playing during a recording would put this meeting into that one.
     let isRecording: Bool
-    @Environment(\.openURL) private var openURL
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         let source = block.map { NoteSource($0, in: detail) }
@@ -63,7 +63,7 @@ struct NoteSourcePane: View {
     /// Takes the place of Play, because a video has no audio on this Mac.
     private func watch(_ video: Video, _ start: Int) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button("Watch from \(LookFormat.clock(start))") { openURL(video.url(atMs: start)) }
+            Button("Watch from \(LookFormat.clock(start))") { app.watch(video.url(atMs: start)) }
                 .buttonStyle(.look(.marigold, size: .regular))
                 .help("Opens YouTube in your browser")
                 .accessibilityHint("Opens YouTube in your browser")

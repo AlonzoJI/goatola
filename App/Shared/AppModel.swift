@@ -29,6 +29,7 @@ final class AppModel {
     let calendar: CalendarWatch
     let connection: CalendarConnection
     let finisher: Finisher
+    let videoOpener = VideoOpener()
 
     /// Set by the menu bar item, which is there even when every window is closed.
     @ObservationIgnored var openMainWindow: () -> Void = {}

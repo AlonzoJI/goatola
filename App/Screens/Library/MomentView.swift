@@ -9,7 +9,6 @@ struct MomentView: View {
     let hit: SearchHit
     let atMs: Int
     @Environment(AppModel.self) private var app
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let screen = Self.screen(in: detail, hit, atMs)
@@ -33,7 +32,7 @@ struct MomentView: View {
             }
             HStack(spacing: 8) {
                 if let video = detail.video {
-                    Button("Watch from \(LookFormat.clock(atMs))") { openURL(video.url(atMs: atMs)) }
+                    Button("Watch from \(LookFormat.clock(atMs))") { app.watch(video.url(atMs: atMs)) }
                         .accessibilityHint("Opens YouTube in your browser")
                 }
                 Button(openWords) { app.open(detail.meeting) }
