@@ -15,6 +15,7 @@ struct NoteScreen: View {
     @State private var playback = Playback()
 
     private var rewrites: NoteRewrites { .shared }
+    private var isVideo: Bool { Video.isVideo(meetingID: meetingID) }
     private var isRewriting: Bool { rewrites.running[meetingID] != nil }
 
     var body: some View {
@@ -25,8 +26,14 @@ struct NoteScreen: View {
                 HStack(alignment: .top, spacing: 44) {
                     ScrollView {
                         // SwiftUI lets a tight headline run a little past its width, so there is room for that.
-                        page(detail, draft).padding(.bottom, 40).padding(.trailing, 20)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 40) {
+                            page(detail, draft)
+                            if !isVideo, !draft.isEditing {
+                                VideoContext(meetingID: meetingID).frame(maxWidth: 666, alignment: .leading)
+                            }
+                        }
+                        .padding(.bottom, 40).padding(.trailing, 20)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     if !detail.segments.isEmpty {
                         ScrollView {
@@ -41,9 +48,9 @@ struct NoteScreen: View {
                 }
                 .scrollIndicators(.automatic)
             } else if hasFailed {
-                Text("This meeting could not be read. Quit Goatola and open it again.").textStyle(.body)
+                Text("This \(isVideo ? "video" : "meeting") could not be read. Quit Goatola and open it again.").textStyle(.body)
             } else if hasLoaded {
-                Text("This meeting is not in the library.").textStyle(.body)
+                Text(isVideo ? "This video is not in the library." : "This meeting is not in the library.").textStyle(.body)
             }
         }
         .padding(.horizontal, 56)
@@ -89,6 +96,10 @@ struct NoteScreen: View {
                 .keyboardShortcut(.cancelAction)
         } else {
             FolderMenu(meetingID: meetingID, folder: detail.folder)
+            if isVideo {
+                Button { app.page = .video(meetingID: meetingID) } label: { link("Rough notes", .gray) }
+                    .help("Add to what you typed about this video")
+            }
             if !detail.segments.isEmpty {
                 Button { app.page = .ask(meetingID: meetingID) } label: { link("Transcript and Ask", .gray) }
             }
