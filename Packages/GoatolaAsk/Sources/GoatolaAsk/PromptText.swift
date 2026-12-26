@@ -10,8 +10,11 @@ enum PromptText {
     /// Keeps a source from closing its own tag.
     static func untagged(_ text: String) -> String { text.replacing("<", with: "\u{2039}") }
 
-    static func oneLine(_ text: String) -> String {
-        untagged(text.split(whereSeparator: \.isWhitespace).joined(separator: " "))
+    static func oneLine(_ text: String) -> String { untagged(oneSpace(text)) }
+
+    /// Every run of spaces and line breaks becomes one space.
+    static func oneSpace(_ text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
     static func clock(_ ms: Int) -> String {
