@@ -188,6 +188,11 @@ extension MeetingDetail {
 enum AnswerLine {
     static let heading = "Questions"
 
+    /// The end of the line that names the web pages and videos it came from.
+    static func origin(_ question: Question) -> String {
+        sites(question.sources).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
     static func text(for question: Question) -> String {
         [question.question, question.answer ?? "", sites(question.sources)].joined(separator: " ")
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -211,11 +216,13 @@ enum AnswerLine {
         return names.isEmpty ? "" : "(\(names.joined(separator: ", ")))"
     }
 
-    /// Marked as the model's words, with the moments it came from.
+    /// Marked as the model's words, with the moments it came from. A line that is partly from a video gets none,
+    /// because a link would say that all of it came from the meeting.
     static func adding(_ question: Question, to note: NoteDocument) -> NoteDocument {
         var note = note
         var line = NoteBlock(author: .ai, text: text(for: question))
-        for source in question.sources {
+        let isFromMeeting = !question.sources.contains(where: \.isOutsideTheMeeting)
+        for source in question.sources where isFromMeeting {
             switch source {
             case .transcript(let id, _): line.segmentIDs.append(id)
             case .screen(let id, _): line.screenIDs.append(id)
@@ -229,5 +236,14 @@ enum AnswerLine {
             note.blocks += [NoteBlock(author: .ai, kind: .heading, text: heading), line]
         }
         return note
+    }
+}
+
+extension AnswerSource {
+    var isOutsideTheMeeting: Bool {
+        switch self {
+        case .video, .web: true
+        case .transcript, .screen, .note: false
+        }
     }
 }

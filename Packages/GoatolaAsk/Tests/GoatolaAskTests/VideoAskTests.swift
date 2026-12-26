@@ -157,6 +157,70 @@ private func line(_ video: ContextVideo, at ms: Int) -> Int {
         #expect(added?.text == "What is Kano? Five kinds of features. (the video Kano explained by Lenny Rachitsky at 0:00:20)")
         #expect(added?.author == .ai && added?.segmentIDs == [])
     }
+
+    // MARK: Answers added to the notes
+
+    private func withAddedAnswer(_ sources: [AnswerSource]) -> MeetingDetail {
+        var detail = meeting()
+        detail.questions = [
+            Question(
+                id: 1, meetingID: detail.id, question: "What should it cost?", answer: "Octavia says $77.", sources: sources,
+                isInNotes: true)
+        ]
+        detail.notes = MeetingNotes(meetingID: detail.id, raw: RawNotes(), enhanced: detail.addingAnswers(to: Sample.note), edited: nil, updatedAt: Sample.now)
+        return detail
+    }
+
+    private var fromVideo: AnswerSource { .video(videoID: kano.video.videoID, title: kano.title, atMs: 20_000) }
+
+    @Test func anAnswerAddedFromAVideoIsNeverMeetingEvidence() async throws {
+        let segment = Sample.live.segments[0]
+        let elsewhere = AnswerSource.web(title: "Prices", url: URL(string: "https://example.com/a")!)
+        for sources in [[fromVideo], [.transcript(segmentID: segment.id, atMs: segment.startMs), fromVideo], [elsewhere]] {
+            let detail = withAddedAnswer(sources)
+            let last = detail.notes?.enhanced?.blocks.count ?? 0
+            let api = FakeAPI(Reply.meeting(.openAI, "Octavia said to charge $77.", [("note", last), ("transcript", 1)]), parts())
+            #expect(try await api.agent(.openAI).answer(request("What price came up?", detail)).foundNothing)
+            #expect(try !api.text(0).contains("Octavia"))
+        }
+    }
+
+    @Test func anAnswerAddedFromTheMeetingStillCounts() {
+        let segment = Sample.live.segments[0]
+        let detail = withAddedAnswer([.transcript(segmentID: segment.id, atMs: segment.startMs)])
+        #expect(MeetingAskAgent.notes(in: detail).contains { $0.text.contains("Octavia") })
+    }
+
+    @Test func aMixedAnswerDoesNotLinkToTheMeeting() {
+        let segment = Sample.live.segments[0]
+        let detail = withAddedAnswer([.transcript(segmentID: segment.id, atMs: segment.startMs), fromVideo])
+        #expect(detail.notes?.enhanced?.blocks.last?.segmentIDs == [])
+        #expect(detail.notes?.enhanced?.blocks.last?.text.contains(kano.title) == true)
+    }
+
+    // MARK: Saying the wrong place
+
+    @Test(arguments: [
+        "In the meeting: they named five kinds of features.", "There are five kinds. In this meeting, they agreed on it.",
+    ])
+    func aVideoPartCanNotClaimTheMeeting(text: String) async throws {
+        let api = FakeAPI(Reply.notInMeeting(.openAI), parts((text, [("video", line(kano, at: 20_000))])))
+        #expect(try await api.agent(.openAI).answer(request("What was agreed?")).foundNothing)
+    }
+
+    @Test func aMeetingPartCanNotUseATermOnlyTheVideoSays() async throws {
+        let api = FakeAPI(Reply.notInMeeting(.openAI), parts(("They used the KANO model.", [("transcript", 1)])))
+        #expect(try await api.agent(.openAI).answer(request("What did they use?")).foundNothing)
+    }
+
+    @Test func aNameThatAlsoCameUpInTheMeetingIsNotSearched() async throws {
+        var detail = meeting(with: [kano])
+        detail.contextVideos[0].title = "Dana Kim explains pricing"
+        detail.segments[0].text = "dana turned down our offer"
+        let api = FakeAPI(Reply.notInMeeting(.openAI), parts())
+        #expect(try await api.agent(.openAI).answer(request("Why did Dana Kim say no?", detail, web: true)).text.contains("names a person"))
+        #expect(api.requests.count == 2)
+    }
 }
 
 @Suite struct AskingOnAVideo {

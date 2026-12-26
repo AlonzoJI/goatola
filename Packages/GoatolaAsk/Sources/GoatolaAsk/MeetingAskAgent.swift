@@ -40,7 +40,7 @@ public struct MeetingAskAgent: AskAgent {
                 (meeting.video.map { [meeting.meeting.title, $0.channel] } ?? [])
                 + meeting.contextVideos.flatMap { [$0.title, $0.video.channel] }
             question = try WebQuestion(
-                request.question, names: meeting.guests.searchableNames + [ownerName] + inTitle, publicNames: videoNames)
+                request.question, names: meeting.guests.searchableNames + [ownerName] + inTitle + Self.talkedAbout(in: meeting), publicNames: videoNames)
         } catch {
             return switch error {
             case .namesSomeone: Self.nothing("The web was not searched because the question names a person or a company you are meeting with.")
@@ -50,6 +50,15 @@ public struct MeetingAskAgent: AskAgent {
         guard let found = try await web.search(question) else { return Self.nothing() }
         return AskReply(
             answer: Answer(text: found.text, sources: found.pages), searchSuggestions: found.searchSuggestions)
+    }
+
+    /// People in an attached video's title who also came up in the meeting. That may be someone else with the same name.
+    private static func talkedAbout(in meeting: MeetingDetail) -> [String] {
+        guard !meeting.contextVideos.isEmpty else { return [] }
+        let lines = meeting.segments.map(\.bestText) + meeting.screens.compactMap(\.text) + notes(in: meeting).map(\.text)
+        let said = Set(lines.flatMap { WebQuestion.words(in: $0) })
+        return meeting.contextVideos.flatMap { WebQuestion.names(in: $0.title, [.personalName]) }
+            .filter { WebQuestion.words(in: $0).contains { $0.count > 2 && said.contains($0) } }
     }
 
     private static func nothing(_ reason: String? = nil) -> AskReply {
@@ -116,8 +125,9 @@ public struct MeetingAskAgent: AskAgent {
     }
 
     /// False when the answer has a number that is not where it says, or a name nobody mentioned.
+    /// Pass what the attached videos say when the model has seen them.
     static func isSupported(
-        _ answer: String, by sources: [Cited], _ request: AskRequest, _ notes: [NoteBlock]
+        _ answer: String, by sources: [Cited], _ request: AskRequest, _ notes: [NoteBlock], background: [String] = []
     ) -> Bool {
         let meeting = request.meeting
         let mentioned =
@@ -138,14 +148,20 @@ public struct MeetingAskAgent: AskAgent {
             default: break
             }
         }
-        return ClaimCheck(mentioned: mentioned).isSupported(answer, by: cited)
+        return ClaimCheck(mentioned: mentioned, background: background).isSupported(answer, by: cited)
     }
 
+    /// The notes that show what happened. An answer Jared added from a video or the web is in them too, but nobody in
+    /// the meeting said it.
     static func notes(in meeting: MeetingDetail) -> [NoteBlock] {
+        let fromElsewhere = meeting.questions.filter { $0.sources.contains(where: \.isOutsideTheMeeting) }
+            .map(AnswerLine.origin)
         let blocks =
             meeting.notes?.best?.blocks
             ?? meeting.notes?.raw.lines.map { NoteBlock(id: $0.id, author: .user, text: $0.text) } ?? []
-        return blocks.filter { !$0.text.allSatisfy(\.isWhitespace) }
+        return blocks.filter { block in
+            !block.text.allSatisfy(\.isWhitespace) && !fromElsewhere.contains { block.author == .ai && block.text.contains($0) }
+        }
     }
 
     /// A line the model wrote came from a moment in the meeting, so link to that moment.

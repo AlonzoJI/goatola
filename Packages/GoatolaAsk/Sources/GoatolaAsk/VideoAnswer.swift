@@ -60,10 +60,13 @@ extension MeetingAskAgent {
         let inVideos = part.sources.filter { $0.kind == "video" }
         guard !inVideos.isEmpty else {
             let places = places(part.sources, request.meeting, notes)
-            guard !places.isEmpty, isSupported(text, by: part.sources, request, notes) else { return nil }
+            guard !places.isEmpty, !claimsPlace("video", text),
+                isSupported(
+                    text, by: part.sources, request, notes, background: request.meeting.contextVideos.flatMap(\.words))
+            else { return nil }
             return Found(videos: [], text: text, sources: places)
         }
-        guard inVideos.count == part.sources.count else { return nil }
+        guard inVideos.count == part.sources.count, !claimsPlace("meeting", text) else { return nil }
 
         let cited = inVideos.filter { lines.indices.contains($0.number - 1) }.map { lines[$0.number - 1] }
         var videos: [ContextVideo] = []
@@ -85,6 +88,12 @@ extension MeetingAskAgent {
             + [request.question]
         guard !sources.isEmpty, ClaimCheck(mentioned: mentioned).isSupported(text, by: words) else { return nil }
         return Found(videos: videos, text: text, sources: sources)
+    }
+
+    /// True when a sentence starts by saying it is from a place, such as "In the meeting, they agreed".
+    private static func claimsPlace(_ place: String, _ text: String) -> Bool {
+        let pattern = #"(^|[.!?:;])\s*["\x{201C}]?(in|from|during) (the|this|your|that) "# + place
+        return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// The names of the places are written here and not by the model, so parts from two places are always told apart.

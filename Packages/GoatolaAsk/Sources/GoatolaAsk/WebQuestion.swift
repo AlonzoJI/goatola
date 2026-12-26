@@ -59,7 +59,7 @@ struct WebQuestion: Sendable, Hashable {
         return found
     }
 
-    private static func words(in text: String) -> [String] {
+    static func words(in text: String) -> [String] {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
             // So that "Sam's" is still Sam.
             .replacing("\u{2019}", with: "'")
