@@ -9,6 +9,7 @@ struct MomentView: View {
     let hit: SearchHit
     let atMs: Int
     @Environment(AppModel.self) private var app
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let screen = Self.screen(in: detail, hit, atMs)
@@ -30,10 +31,21 @@ struct MomentView: View {
                     .background(isMatch ? Color.look(.highlight) : .clear, in: RoundedRectangle(cornerRadius: 6))
                     .padding(.horizontal, -10)
             }
-            Button(detail.meeting.id == app.recording?.id ? "Open the meeting" : "Open the note") { app.open(detail.meeting) }
-                .buttonStyle(.look(.quiet, size: .regular))
+            HStack(spacing: 8) {
+                if let video = detail.video {
+                    Button("Watch from \(LookFormat.clock(atMs))") { openURL(video.url(atMs: atMs)) }
+                        .accessibilityHint("Opens YouTube in your browser")
+                }
+                Button(openWords) { app.open(detail.meeting) }
+            }
+            .buttonStyle(.look(.quiet, size: .regular))
         }
         .frame(maxWidth: 640, alignment: .leading)
+    }
+
+    private var openWords: String {
+        if detail.id == app.recording?.id { return "Open the meeting" }
+        return detail.meeting.isVideo && detail.meeting.status != .finished ? "Open my notes" : "Open the note"
     }
 
     private func line(_ segment: Segment, _ isMatch: Bool) -> some View {

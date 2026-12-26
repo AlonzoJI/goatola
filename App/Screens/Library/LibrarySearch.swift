@@ -6,11 +6,13 @@ import SwiftUI
 struct LibrarySearch: View {
     let words: String
     let folderID: String?
+    let kind: MeetingKind?
     let now: Date
 
     private struct Query: Hashable {
         var words: String
         var folderID: String?
+        var kind: MeetingKind?
         var attempt: Int
     }
 
@@ -26,12 +28,12 @@ struct LibrarySearch: View {
 
     var body: some View {
         // A task on an empty view never starts, so the stack is always there.
-        VStack(alignment: .leading, spacing: 0) { content }.task(id: Query(words: words, folderID: folderID, attempt: attempt)) {
+        VStack(alignment: .leading, spacing: 0) { content }.task(id: Query(words: words, folderID: folderID, kind: kind, attempt: attempt)) {
             // Waits for a pause in typing.
             try? await Task.sleep(for: .milliseconds(200))
             guard !Task.isCancelled else { return }
             do {
-                let hits = try await app.services.store.search(words, folderID: folderID, dates: nil)
+                let hits = try await app.services.store.search(words, folderID: folderID, dates: nil, kind: kind)
                 if !Task.isCancelled { results = .found(FoundMeeting.group(hits)) }
             } catch {
                 if !Task.isCancelled { results = .failed }
@@ -96,8 +98,10 @@ private struct FoundMeetingView: View {
         VStack(alignment: .leading, spacing: 4) {
             if let detail {
                 MeetingLine(
-                    MeetingRow(meeting: detail.meeting, summary: detail.notes?.best?.summary, segments: detail.segments)
-                        .withStatus, now: now
+                    MeetingRow(
+                        meeting: detail.meeting, summary: detail.notes?.best?.summary, segments: detail.segments,
+                        video: detail.video
+                    ).withChannel, now: now
                 ) { app.open(detail.meeting) }
                 .lineLimit(2)
             } else {
