@@ -113,7 +113,7 @@ public struct ModelTranscriptCorrector: TranscriptCorrector {
 
     private static func selection(_ segments: [Segment], _ nearby: [Segment]) -> String {
         func line(_ segment: Segment) -> String {
-            "\(PromptText.speaker(segment.source)): \(PromptText.oneLine(segment.bestText))"
+            "\(segment.speaker(.written)): \(PromptText.oneLine(segment.bestText))"
         }
         return PromptText.tag("nearby_lines", nearby.map(line)) + "\n\n"
             + PromptText.tag("selected_lines", segments.enumerated().map { "[\($0 + 1)] \(line($1))" })

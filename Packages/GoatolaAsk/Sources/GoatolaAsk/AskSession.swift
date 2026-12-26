@@ -213,7 +213,7 @@ enum AnswerLine {
             switch source {
             case .transcript(let id, _): line.segmentIDs.append(id)
             case .screen(let id, _): line.screenIDs.append(id)
-            case .note, .web: break
+            case .note, .video, .web: break
             }
         }
         if let start = note.blocks.lastIndex(where: { $0.kind == .heading && $0.author == .ai && $0.text == heading }) {

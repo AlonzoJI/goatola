@@ -148,7 +148,7 @@ public struct MeetingAskAgent: AskAgent {
             PromptText.tag(
                 "transcript",
                 meeting.segments.enumerated().map { index, segment in
-                    "[\(index + 1)] \(PromptText.clock(segment.startMs)) \(PromptText.speaker(segment.source)): \(PromptText.oneLine(segment.bestText))"
+                    "[\(index + 1)] \(PromptText.clock(segment.startMs)) \(segment.speaker(.written)): \(PromptText.oneLine(segment.bestText))"
                 }),
             PromptText.tag("notes", notes.enumerated().map { "[\($0 + 1)] \(PromptText.oneLine($1.text))" }),
             PromptText.tag(

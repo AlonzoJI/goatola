@@ -38,7 +38,7 @@ struct MomentView: View {
 
     private func line(_ segment: Segment, _ isMatch: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("\(segment.source == .mic ? "Me" : "Them") \(LookFormat.clock(segment.startMs))").textStyle(.detail)
+            Text("\(segment.speaker(.written)) \(LookFormat.clock(segment.startMs))").textStyle(.detail)
                 .foregroundStyle(.look(isMatch ? .highlightText : .gray))
             Text(verbatim: segment.bestText).textStyle(.transcript).foregroundStyle(.look(.ink)).textSelection(.enabled)
         }

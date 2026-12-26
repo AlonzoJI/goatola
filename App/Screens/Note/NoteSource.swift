@@ -52,7 +52,7 @@ struct NoteSourcePane: View {
                     .foregroundStyle(.look(segment.source == .mic ? .gray : .ink))
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
-                    .accessibilityLabel(Text(verbatim: "\(segment.source == .mic ? "You" : "Them"): \(segment.bestText)"))
+                    .accessibilityLabel(Text(verbatim: "\(segment.speaker(.onScreen)): \(segment.bestText)"))
             }
         }
     }

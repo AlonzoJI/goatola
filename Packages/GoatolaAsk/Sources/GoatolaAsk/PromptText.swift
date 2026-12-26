@@ -14,8 +14,6 @@ enum PromptText {
         untagged(text.split(whereSeparator: \.isWhitespace).joined(separator: " "))
     }
 
-    static func speaker(_ source: AudioSource) -> String { source == .mic ? "Me" : "Them" }
-
     static func clock(_ ms: Int) -> String {
         let seconds = max(0, ms) / 1_000
         return String(format: "%d:%02d:%02d", seconds / 3_600, seconds / 60 % 60, seconds % 60)

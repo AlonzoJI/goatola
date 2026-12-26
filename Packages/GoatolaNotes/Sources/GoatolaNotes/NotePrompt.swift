@@ -78,7 +78,7 @@ struct NotePrompt {
 
         let files = request.files.map { "File: \(oneLine($0.name))\n\(untagged($0.text))" }
         let transcript = request.segments.enumerated().map { index, segment in
-            "[\(index + 1)] \(clock(segment.startMs)) \(segment.source.speaker): \(oneLine(segment.bestText))"
+            "[\(index + 1)] \(clock(segment.startMs)) \(segment.speaker(.written)): \(oneLine(segment.bestText))"
         }
         let screens = request.screens.enumerated().map { index, screen in
             "[\(index + 1)] \(clock(screen.atMs)) \(oneLine(screen.text ?? "No text was read."))"
@@ -135,15 +135,6 @@ extension RawNotes {
     /// Blank lines hold no words, so they are not sent or checked.
     var wordedLines: [RawLine] {
         lines.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    }
-}
-
-extension AudioSource {
-    var speaker: String {
-        switch self {
-        case .mic: "Me"
-        case .system: "Them"
-        }
     }
 }
 

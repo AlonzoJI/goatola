@@ -23,8 +23,6 @@ struct TranscriptColumn: View {
     private static let panelScrollID = "corrections"
     private static let endScrollID = "end"
 
-    static func name(_ source: AudioSource) -> String { source == .mic ? "You" : "Guest" }
-
     private var isRecording: Bool { recording != nil }
 
     var body: some View {
@@ -118,7 +116,7 @@ struct TranscriptColumn: View {
 
     private func line(_ segment: Segment) -> some View {
         let isSelected = corrections.selection.contains(segment.id)
-        return SpokenLine(source: segment.source) {
+        return SpokenLine(name: segment.speaker(.onScreen), isMine: segment.source == .mic) {
             if isSelected || source == segment.id {
                 HighlightedText(segment.bestText)
             } else {
@@ -133,7 +131,7 @@ struct TranscriptColumn: View {
         .gesture(selecting(segment))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            Text(verbatim: "\(Self.name(segment.source)) at \(LookFormat.clock(segment.startMs)). \(segment.bestText)"))
+            Text(verbatim: "\(segment.speaker(.onScreen)) at \(LookFormat.clock(segment.startMs)). \(segment.bestText)"))
         .accessibilityHint("Lists words that were probably misheard")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { select(segment.id, extending: false) }
@@ -226,7 +224,7 @@ private struct DraftLines: View {
         let drafts = recording.drafts.values.sorted { $0.startMs < $1.startMs }
         VStack(alignment: .leading, spacing: 16) {
             ForEach(drafts, id: \.source) { draft in
-                SpokenLine(source: draft.source) {
+                SpokenLine(name: Speaker.name(draft.source, meetingID: recording.id, .onScreen), isMine: draft.source == .mic) {
                     Text(verbatim: draft.text).textStyle(.transcript).foregroundStyle(.look(.gray))
                 }
             }
@@ -239,14 +237,15 @@ private struct DraftLines: View {
 
 /// Who spoke, then what they said.
 private struct SpokenLine<Words: View>: View {
-    let source: AudioSource
+    let name: String
+    let isMine: Bool
     @ViewBuilder let words: () -> Words
     @LookScale private var scale
 
     var body: some View {
         HStack(alignment: .top, spacing: 14 * scale) {
-            Text(TranscriptColumn.name(source)).textStyle(LookTextStyle.transcript.weight(.medium))
-                .foregroundStyle(.look(source == .mic ? .ink : .gray))
+            Text(verbatim: name).textStyle(LookTextStyle.transcript.weight(.medium))
+                .foregroundStyle(.look(isMine ? .ink : .gray))
                 .frame(width: 58 * scale, alignment: .leading)
             words().frame(maxWidth: .infinity, alignment: .leading)
         }

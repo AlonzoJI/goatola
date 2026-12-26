@@ -13,15 +13,21 @@ enum HornWords {
         guard total > 0 else { return "Nobody has talked yet." }
 
         let lengthMs = max(segments.map(\.endMs).max() ?? 0, drafts.map(\.endMs).max() ?? 0)
+        if let first = segments.first, Video.isVideo(meetingID: first.meetingID) {
+            return "\(length(lengthMs)). This is a video." + highlight(segments, highlighted)
+        }
         let mine = Int((Double(spokenMs[.mic] ?? 0) / Double(total) * 100).rounded())
         var words = "\(length(lengthMs)). You did \(mine) percent of the talking and everyone else did \(100 - mine) percent."
-        if let first = segments.filter({ highlighted.contains($0.id) }).map(\.startMs).min() {
-            words += " Highlighted at \(LookFormat.clock(first))."
-        }
+        words += highlight(segments, highlighted)
         if let talking = drafts.max(by: { $0.endMs < $1.endMs }) {
             words += talking.source == .mic ? " You are talking now." : " Someone else is talking now."
         }
         return words
+    }
+
+    private static func highlight(_ segments: [Segment], _ highlighted: Set<Int64>) -> String {
+        segments.filter { highlighted.contains($0.id) }.map(\.startMs).min()
+            .map { " Highlighted at \(LookFormat.clock($0))." } ?? ""
     }
 
     private static func length(_ ms: Int) -> String {

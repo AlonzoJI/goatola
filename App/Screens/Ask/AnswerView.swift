@@ -104,6 +104,11 @@ struct AnswerView: View {
                 return Place(lead: "the screen at", text: time, label: "Show the transcript at \(time)") { onShow(atMs, nil) }
             case .note:
                 return Place(lead: "", text: "your notes", label: "Open your notes", open: onOpenNotes)
+            case .video(let videoID, let title, let atMs):
+                let time = LookFormat.clock(atMs)
+                return Place(lead: "", text: "\(title) at \(time)", label: "Open \(title) on YouTube at \(time)") {
+                    openURL(Video.link(to: videoID, atMs: atMs))
+                }
             case .web(let title, let url):
                 let site = Self.site(title, url)
                 return Place(lead: "", text: site, label: "Open \(title), \(site)") { openURL(url) }

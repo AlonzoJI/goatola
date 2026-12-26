@@ -124,7 +124,7 @@ public struct ObsidianExporter: MarkdownExporter {
 
     /// The minus sign keeps an Obsidian callout collapsed. Other apps show it as a quote.
     private func transcript(_ segments: [Segment]) -> String {
-        let lines = segments.map { "> **\($0.source.speaker)** (\(clock($0.startMs))) \(inert($0.bestText.onOneLine))" }
+        let lines = segments.map { "> **\($0.speaker(.written))** (\(clock($0.startMs))) \(inert($0.bestText.onOneLine))" }
         return (["> [!quote]- Transcript"] + lines).joined(separator: "\n>\n")
     }
 
