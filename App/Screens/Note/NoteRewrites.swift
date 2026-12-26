@@ -36,10 +36,7 @@ final class NoteRewrites {
                 return
             }
             let request = NoteRequest(
-                title: detail.meeting.title, startedAt: detail.meeting.startedAt, guests: detail.guests,
-                raw: detail.notes?.raw ?? RawNotes(), segments: detail.segments, screens: detail.screens,
-                template: template, files: try await store.templateFiles(template.templateID),
-                myPart: detail.meeting.myPart)
+                detail, template: template, files: try await store.templateFiles(template.templateID))
             let note = detail.addingAnswers(to: try await writer.write(request, model: model))
             try await store.saveEnhancedNote(note, provider: provider, model: model, for: id)
         } catch {

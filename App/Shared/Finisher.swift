@@ -124,10 +124,7 @@ final class Finisher {
             guard !model.isEmpty else { throw Problem.noModel(provider) }
             guard let template = try await template(for: detail) else { throw Problem.noTemplate }
             let request = NoteRequest(
-                title: detail.meeting.title, startedAt: detail.meeting.startedAt, guests: detail.guests,
-                raw: detail.notes?.raw ?? RawNotes(), segments: detail.segments, screens: detail.screens,
-                template: template, files: try await services.store.templateFiles(template.templateID),
-                myPart: detail.meeting.myPart)
+                detail, template: template, files: try await services.store.templateFiles(template.templateID))
             try await editor.change(id) { $0.status = .writing }
             let note = detail.addingAnswers(to: try await writer.write(request, model: model))
             try await services.store.saveEnhancedNote(note, provider: provider, model: model, for: id)
