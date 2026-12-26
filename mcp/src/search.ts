@@ -3,6 +3,7 @@ import { localTime, startOf } from "./dates.ts";
 import { isHeldBack } from "./interview.ts";
 import { type Library, PlainError } from "./library.ts";
 import { clock, oneLine, paged, segments } from "./transcript.ts";
+import { isVideo, videoLines, videoOf } from "./video.ts";
 
 const meetingsPerPage = 20;
 const matchesPerMeeting = 3;
@@ -12,6 +13,7 @@ export interface SearchInput {
   from?: string | undefined;
   to?: string | undefined;
   folder_id?: string | undefined;
+  only?: "meetings" | "videos" | undefined;
   page: number;
 }
 
@@ -32,9 +34,11 @@ interface Marked {
 }
 
 export interface SearchResult {
-  total: number;
+  meetingCount: number;
+  videoCount: number;
   pageCount: number;
-  meetings: string[];
+  /** The meetings and videos on this page. */
+  results: string[];
 }
 
 export function searchMeetings(library: Library, input: SearchInput): SearchResult {
@@ -55,6 +59,8 @@ export function searchMeetings(library: Library, input: SearchInput): SearchResu
     conditions.push("meetings.folder_id = ?");
     values.push(input.folder_id);
   }
+  const video = isVideo(library, "meetings.id");
+  if (input.only) conditions.push(input.only === "videos" ? video : `NOT ${video}`);
   const from = input.from && startOf(input.from);
   const until = input.to && startOf(input.to, 1);
   if (from && until && from >= until) {
@@ -71,7 +77,10 @@ export function searchMeetings(library: Library, input: SearchInput): SearchResu
 
   const source = `${words ? "search JOIN meetings ON meetings.id = search.meeting_id" : "meetings"}`;
   const where = `WHERE ${conditions.join(" AND ")}`;
-  const total = library.first<{ total: number }>(`SELECT count(*) AS total FROM ${source} ${where}`, ...values)?.total ?? 0;
+  const { total, videoCount } = library.first<{ total: number; videoCount: number }>(
+    `SELECT count(*) AS total, count(CASE WHEN ${video} THEN 1 END) AS videoCount FROM ${source} ${where}`,
+    ...values,
+  ) ?? { total: 0, videoCount: 0 };
   const found = library.all<Found & Partial<Marked>>(
     `SELECT meetings.id, meetings.title, meetings.started_at, meetings.status, folders.name AS folder,
         json_extract(coalesce(notes.edited_json, notes.enhanced_json), '$.summary') AS summary
@@ -83,14 +92,14 @@ export function searchMeetings(library: Library, input: SearchInput): SearchResu
   );
 
   return {
-    total,
+    meetingCount: total - videoCount,
+    videoCount,
     pageCount: Math.ceil(total / meetingsPerPage),
-    meetings: found.map((meeting) => {
-      const lines = [
-        `Title: ${oneLine(meeting.title)}`,
-        `ID: ${meeting.id}`,
-        `Date: ${localTime(meeting.started_at)}`,
-      ];
+    results: found.map((meeting) => {
+      const lines = [`Title: ${oneLine(meeting.title)}`, `ID: ${meeting.id}`];
+      const watched = videoOf(library, meeting.id);
+      if (watched) lines.push(...videoLines(watched));
+      lines.push(`${watched ? "Added" : "Date"}: ${localTime(meeting.started_at)}`);
       if (meeting.folder !== null) lines.push(`Folder: ${oneLine(meeting.folder)}`);
       if (meeting.status === "recording") lines.push("Recording now");
       if (meeting.summary) lines.push(`Summary: ${oneLine(meeting.summary)}`);

@@ -1,10 +1,11 @@
 import type { Library } from "./library.ts";
+import { isVideo } from "./video.ts";
 
 /** About 5,000 tokens, which is under the size where Claude Code warns about a long reply. */
 export const pageLength = 20_000;
 
 export interface Segment {
-  source: "mic" | "system";
+  speaker: "Me" | "Them" | "Video";
   start_ms: number;
   text: string;
 }
@@ -12,7 +13,8 @@ export interface Segment {
 /** The same order the search index uses, so line 12 of a match is the 12th segment. */
 export function segments(library: Library, meetingID: string): Segment[] {
   return library.all<Segment>(
-    `SELECT source, start_ms, coalesce(corrected_text, text) AS text
+    `SELECT CASE WHEN ${isVideo(library, "segments.meeting_id")} THEN 'Video' WHEN source = 'mic' THEN 'Me' ELSE 'Them' END AS speaker,
+        start_ms, coalesce(corrected_text, text) AS text
      FROM segments WHERE meeting_id = ? ORDER BY start_ms, id`,
     meetingID,
   );
@@ -30,7 +32,7 @@ export function paged(segments: Segment[]): Pages {
   const pageOfSegment: number[] = [];
   let page = "";
   for (const segment of segments) {
-    const start = `[${clock(segment.start_ms)}] ${segment.source === "mic" ? "Me" : "Them"}: `;
+    const start = `[${clock(segment.start_ms)}] ${segment.speaker}: `;
     const pieces = split(oneLine(segment.text), pageLength - start.length);
     for (const [index, piece] of pieces.entries()) {
       const line = start + piece;
