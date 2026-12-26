@@ -41,8 +41,8 @@ struct LiveScreen: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Change the title, template or your part")
-            .accessibilityHint("Changes the title, template or your part")
+            .help("Change the title, template, your part or videos")
+            .accessibilityHint("Changes the title, template, your part or videos")
             .frame(maxWidth: 600 * scale, alignment: .leading)
             .popover(isPresented: $isShowingDetails, arrowEdge: .bottom) {
                 MeetingDetailsForm(recording: recording, title: $title, templates: templates)

@@ -10,6 +10,7 @@ struct TemplateFields: View {
     let page: TemplatePage
     @Binding var draft: TemplateVersion
     @State private var isEditingSections = false
+    @State private var isChoosingVideo = false
     @FocusState private var isTypingPersona: Bool
 
     var body: some View {
@@ -108,7 +109,23 @@ struct TemplateFields: View {
             ForEach(page.files, id: \.name) { FileButton(file: $0, editor: editor) }
             Button("Add a file") { if let url = pickFile() { Task { await editor.addFile(url) } } }
                 .buttonStyle(.look(.quiet, size: .regular)).disabled(editor.isBusy)
+            Button("Add a video") { isChoosingVideo = true }
+                .buttonStyle(.look(.quiet, size: .regular)).disabled(editor.isBusy)
+                .popover(isPresented: $isChoosingVideo, arrowEdge: .bottom) { videos }
         }
+    }
+
+    private var videos: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Every meeting with this template will use the video’s transcript. It adds about 3 cents to each note for every hour of video.")
+                .textStyle(.body).fixedSize(horizontal: false, vertical: true)
+            VideoChoices { video in
+                isChoosingVideo = false
+                Task { await editor.addVideo(video.id) }
+            }
+        }
+        .padding(24).frame(width: 380)
+        .foregroundStyle(.look(.ink)).background(.look(.ground))
     }
 
     private func pickFile() -> URL? {

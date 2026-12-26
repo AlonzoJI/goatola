@@ -193,13 +193,19 @@ enum AnswerLine {
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
-    /// A line in a note can only link to moments in the meeting, so web pages are named in the words.
+    /// A line in a note can only link to moments in the meeting, so web pages and attached videos are named in the words.
     private static func sites(_ sources: [AnswerSource]) -> String {
         var names: [String] = []
-        for case .web(let title, let url) in sources {
-            let host = url.host() ?? title
-            // Gemini links go through Google first, and their title is the real site.
-            let name = host.hasSuffix("vertexaisearch.cloud.google.com") ? title : host.replacing(/^www\./, with: "")
+        for source in sources {
+            let name: String
+            switch source {
+            case .web(let title, let url):
+                let host = url.host() ?? title
+                // Gemini links go through Google first, and their title is the real site.
+                name = host.hasSuffix("vertexaisearch.cloud.google.com") ? title : host.replacing(/^www\./, with: "")
+            case .video(_, let title, let atMs): name = "the video \(title) at \(PromptText.clock(atMs))"
+            case .transcript, .note, .screen: continue
+            }
             if !names.contains(name) { names.append(name) }
         }
         return names.isEmpty ? "" : "(\(names.joined(separator: ", ")))"
