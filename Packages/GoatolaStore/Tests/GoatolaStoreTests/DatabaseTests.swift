@@ -23,6 +23,8 @@ import Testing
             "notes": "meeting_id raw_json enhanced_json edited_json provider model updated_at",
             "screens": "id meeting_id at_ms image_path text",
             "watched_calendars": "calendar_id name",
+            "videos": "meeting_id video_id url channel lang",
+            "context_videos": "meeting_id video_meeting_id",
             "search": "meeting_id title notes transcript screens",
         ]
         let store = try makeStore()
@@ -48,7 +50,57 @@ import Testing
         }
         let store = try SQLiteMeetingStore(folder: folder)
         #expect(try await store.detail("a")?.meeting.title == "Old one")
-        #expect(try await store.templates().count == 4)
+        #expect(try await store.templates().count == 5)
+    }
+
+    /// A library that Jared has used since stage 7, with something in every table.
+    @Test func addingVideosChangesNothingThatWasThere() async throws {
+        let folder = temporaryFolder()
+        try folder.create()
+        let old = try SQLiteMeetingStore.openPool(at: folder.database)
+        try Schema.migrator.migrate(old, upTo: Schema.askStaysClosed)
+        try await old.write { db in
+            try db.execute(sql: """
+                INSERT INTO folders VALUES ('f', 'Mock interviews');
+                UPDATE templates SET name = 'My lectures', current_version = 2 WHERE id = 'lecture';
+                INSERT INTO template_versions SELECT template_id, 2, 'Mine', my_part, sections_json, ask_live, created_at
+                    FROM template_versions WHERE template_id = 'lecture';
+                INSERT INTO template_files VALUES ('lecture', 'Syllabus', 'Week one');
+                INSERT INTO template_suggestions VALUES ('s', 'lecture', '{}', '["a"]', 'refused');
+                INSERT INTO meetings (id, title, started_at, ended_at, folder_id, template_id, template_version, status)
+                    VALUES ('a', 'Old one', '2026-12-01T10:00:00.000Z', '2026-12-01T11:00:00.000Z', 'f', 'lecture', 2, 'finished');
+                INSERT INTO meetings (id, title, started_at, template_id, template_version, status, ask_stays_closed)
+                    VALUES ('b', 'Interview', '2026-12-02T10:00:00.000Z', 'real-interview', 1, 'interrupted', 1);
+                INSERT INTO guests VALUES ('a', 'Sam Rivera', 'sam@example.com');
+                INSERT INTO segments (meeting_id, source, start_ms, end_ms, text, corrected_text, rms)
+                    VALUES ('a', 'mic', 0, 900, 'wick two', 'week two', 0.1), ('a', 'system', 1000, 1900, 'yes', NULL, NULL);
+                INSERT INTO word_list VALUES ('wick two', 'week two');
+                INSERT INTO questions (meeting_id, at_ms, question, answer, sources_json, in_notes)
+                    VALUES ('a', 5, 'When?', 'Week two.', '[{"transcript":{"segmentID":1,"atMs":0}}]', 1);
+                INSERT INTO notes VALUES ('a', '{"lines":[{"id":"r","text":"typed","indent":0}]}',
+                    '{"summary":"Short.","blocks":[]}', NULL, 'openAI', 'm', '2026-12-01T11:05:00.000Z');
+                INSERT INTO screens (meeting_id, at_ms, image_path, text) VALUES ('a', 10, NULL, 'Case prompt');
+                INSERT INTO watched_calendars VALUES ('c', 'Classes');
+                INSERT INTO search VALUES ('a', 'Old one', 'typed', 'week two', 'Case prompt');
+                """)
+        }
+        let before = try await old.read(everyRow)
+        #expect(before.count == 14 && before.values.allSatisfy { !$0.isEmpty })
+        try old.close()
+
+        let store = try SQLiteMeetingStore(folder: folder)
+        var after = try await store.pool.read(everyRow)
+        #expect(after["videos"] == [] && after["context_videos"] == [])
+        after["videos"] = nil
+        after["context_videos"] = nil
+        for table in ["templates", "template_versions"] { after[table]?.removeAll { $0.contains("video-notes") } }
+        #expect(after == before)
+
+        let detail = try #require(try await store.detail("a"))
+        #expect(detail.video == nil && detail.contextVideos.isEmpty)
+        #expect(detail.questions.first?.sources == [.transcript(segmentID: 1, atMs: 0)])
+        #expect(try await store.detail("b")?.isAskOpen == false)
+        #expect(try await store.search("week", folderID: nil, dates: nil).map(\.meetingID) == ["a"])
     }
 
     @Test func openingAgainKeepsEditsToTheStartingTemplates() async throws {
@@ -59,7 +111,7 @@ import Testing
 
         let second = try SQLiteMeetingStore(folder: first.folder)
         #expect(try await second.templates().map(\.name).contains("My lectures"))
-        #expect(try await second.templates().count == 4)
+        #expect(try await second.templates().count == 5)
         #expect(try await second.templateVersions("lecture").map(\.version) == [2, 1])
     }
 
@@ -123,6 +175,18 @@ import Testing
         try store.pool.close()
         #expect(try readElsewhere(path) == "not yet")
     }
+}
+
+/// Every row of every table Goatola made, as text.
+@Sendable private func everyRow(_ db: Database) throws -> [String: [String]] {
+    let tables = try String.fetchAll(
+        db, sql: """
+            SELECT name FROM sqlite_schema WHERE type = 'table'
+                AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'search_%' AND name NOT LIKE 'grdb_%'
+            """)
+    return try Dictionary(uniqueKeysWithValues: tables.map { table in
+        (table, try Row.fetchAll(db, sql: "SELECT * FROM \(table)").map(\.description))
+    })
 }
 
 /// Reads the segments with the sqlite3 command, as a separate read-only process.

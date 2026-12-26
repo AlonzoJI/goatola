@@ -2,15 +2,35 @@ import Foundation
 import GRDB
 import GoatolaKit
 
-/// The four templates a new library starts with. Jared can edit all of them.
+/// The templates a library starts with. Jared can edit all of them.
 enum StartingTemplates {
+    /// The first four.
     static func insert(_ db: Database) throws {
-        for (name, version) in all {
-            try db.execute(
-                sql: "INSERT INTO templates (id, name, current_version) VALUES (?, ?, ?)",
-                arguments: [version.templateID, name, version.version])
-            try version.insert(db)
-        }
+        for (name, version) in all { try insert(db, name, version) }
+    }
+
+    /// Came later, with videos.
+    static func insertVideoNotes(_ db: Database) throws {
+        try insert(
+            db, "Video notes",
+            template(
+                "video-notes",
+                persona: "Someone who watched this video to learn from it. Explain each idea simply and keep the speaker's own terms.",
+                myPart: .none,
+                sections: [
+                    ("Main ideas", "Each idea in a line or two, in the order it came up."),
+                    ("Terms and frameworks", "Each one by name, with what it means and when to use it."),
+                    ("Examples", "The examples used and what each one shows."),
+                    ("Things to try", "What to practice or look up after watching."),
+                ],
+                askLive: true))
+    }
+
+    private static func insert(_ db: Database, _ name: String, _ version: TemplateVersion) throws {
+        try db.execute(
+            sql: "INSERT INTO templates (id, name, current_version) VALUES (?, ?, ?)",
+            arguments: [version.templateID, name, version.version])
+        try version.insert(db)
     }
 
     private static let all: [(String, TemplateVersion)] = [

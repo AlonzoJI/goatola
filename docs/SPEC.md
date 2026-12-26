@@ -291,6 +291,11 @@ CREATE TABLE notes     (meeting_id TEXT PRIMARY KEY REFERENCES meetings(id),
 CREATE TABLE screens   (id INTEGER PRIMARY KEY, meeting_id TEXT NOT NULL REFERENCES meetings(id),
                         at_ms INTEGER NOT NULL, image_path TEXT, text TEXT);
 CREATE TABLE watched_calendars (calendar_id TEXT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE videos    (meeting_id TEXT PRIMARY KEY REFERENCES meetings(id),
+                        video_id TEXT NOT NULL UNIQUE, url TEXT NOT NULL, channel TEXT NOT NULL, lang TEXT);
+CREATE TABLE context_videos (meeting_id TEXT NOT NULL REFERENCES meetings(id),
+                        video_meeting_id TEXT NOT NULL REFERENCES videos(meeting_id),
+                        PRIMARY KEY (meeting_id, video_meeting_id));
 CREATE VIRTUAL TABLE search USING fts5(meeting_id UNINDEXED, title, notes, transcript, screens);
 ```
 

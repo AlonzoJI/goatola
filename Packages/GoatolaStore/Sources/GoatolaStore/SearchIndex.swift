@@ -38,7 +38,7 @@ enum SearchIndex {
     }
 
     /// Newest meeting first. Within one, the title, then notes, then the transcript, then screens.
-    static func search(_ db: Database, _ text: String, folderID: String?, dates: Range<Date>?) throws -> [SearchHit] {
+    static func search(_ db: Database, _ text: String, folderID: String?, dates: Range<Date>?, kind: MeetingKind? = nil) throws -> [SearchHit] {
         // Quoting each word keeps FTS5 from reading anything typed as a command.
         let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
             .filter { $0.contains { $0.isLetter || $0.isNumber } }
@@ -61,6 +61,7 @@ enum SearchIndex {
             sql += " AND meetings.started_at >= ? AND meetings.started_at < ?"
             arguments += [Timestamp.text(dates.lowerBound), Timestamp.text(dates.upperBound)]
         }
+        if let kind { sql += " AND \(kind.condition)" }
         sql += " ORDER BY meetings.started_at DESC, meetings.id"
 
         var hits: [SearchHit] = []

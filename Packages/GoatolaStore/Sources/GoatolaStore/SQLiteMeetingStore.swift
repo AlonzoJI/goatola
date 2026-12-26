@@ -116,6 +116,7 @@ public final class SQLiteMeetingStore: MeetingStore {
             conditions.append("started_at >= ? AND started_at < ?")
             arguments += [Timestamp.text(dates.lowerBound), Timestamp.text(dates.upperBound)]
         }
+        if let kind = filter.kind { conditions.append(kind.condition) }
         // A negative limit means no limit.
         arguments += [filter.limit ?? -1]
         return try Row.fetchAll(
@@ -130,7 +131,8 @@ public final class SQLiteMeetingStore: MeetingStore {
         ).map { row in
             let meeting = try Meeting(row: row)
             return MeetingRow(
-                meeting: meeting, summary: row["summary"], segments: try Segment.fetch(db, meetingID: meeting.id))
+                meeting: meeting, summary: row["summary"], segments: try Segment.fetch(db, meetingID: meeting.id),
+                video: try Video.fetch(db, meetingID: meeting.id))
         }
     }
 
@@ -154,44 +156,48 @@ public final class SQLiteMeetingStore: MeetingStore {
             screens: try Screen.fetch(db, meetingID: meetingID),
             questions: try Row.fetchAll(
                 db, sql: "SELECT * FROM questions WHERE meeting_id = ? ORDER BY id", arguments: [meetingID]
-            ).map(Question.init(row:)))
+            ).map(Question.init(row:)),
+            video: try Video.fetch(db, meetingID: meetingID),
+            contextVideos: try ContextVideo.fetch(db, meetingID: meetingID))
     }
 
     public func save(_ meeting: Meeting, guests: [Guest]?) async throws {
-        try await pool.write { db in
-            try db.execute(
-                sql: """
-                    INSERT INTO meetings
-                        (id, title, started_at, ended_at, folder_id, template_id, template_version, my_part,
-                         calendar_event_id, series_id, status, audio_path, export_path, export_hash,
-                         ask_stays_closed)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT (id) DO UPDATE SET
-                        title = excluded.title, started_at = excluded.started_at, ended_at = excluded.ended_at,
-                        folder_id = excluded.folder_id, template_id = excluded.template_id,
-                        template_version = excluded.template_version, my_part = excluded.my_part,
-                        calendar_event_id = excluded.calendar_event_id, series_id = excluded.series_id,
-                        status = excluded.status, audio_path = excluded.audio_path,
-                        export_path = excluded.export_path, export_hash = excluded.export_hash,
-                        ask_stays_closed = excluded.ask_stays_closed
-                    """,
-                arguments: [
-                    meeting.id, meeting.title, Timestamp.text(meeting.startedAt),
-                    meeting.endedAt.map(Timestamp.text), meeting.folderID, meeting.templateID,
-                    meeting.templateVersion, meeting.myPart, meeting.calendarEventID, meeting.seriesID,
-                    meeting.status, meeting.audioPath, meeting.exportPath, meeting.exportHash,
-                    meeting.askStaysClosed,
-                ])
-            if let guests {
-                try db.execute(sql: "DELETE FROM guests WHERE meeting_id = ?", arguments: [meeting.id])
-                for guest in guests {
-                    try db.execute(
-                        sql: "INSERT INTO guests (meeting_id, name, email) VALUES (?, ?, ?)",
-                        arguments: [meeting.id, guest.name, guest.email])
-                }
+        try await pool.write { try Self.save($0, meeting, guests: guests) }
+    }
+
+    private static func save(_ db: Database, _ meeting: Meeting, guests: [Guest]?) throws {
+        try db.execute(
+            sql: """
+                INSERT INTO meetings
+                    (id, title, started_at, ended_at, folder_id, template_id, template_version, my_part,
+                     calendar_event_id, series_id, status, audio_path, export_path, export_hash,
+                     ask_stays_closed)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (id) DO UPDATE SET
+                    title = excluded.title, started_at = excluded.started_at, ended_at = excluded.ended_at,
+                    folder_id = excluded.folder_id, template_id = excluded.template_id,
+                    template_version = excluded.template_version, my_part = excluded.my_part,
+                    calendar_event_id = excluded.calendar_event_id, series_id = excluded.series_id,
+                    status = excluded.status, audio_path = excluded.audio_path,
+                    export_path = excluded.export_path, export_hash = excluded.export_hash,
+                    ask_stays_closed = excluded.ask_stays_closed
+                """,
+            arguments: [
+                meeting.id, meeting.title, Timestamp.text(meeting.startedAt),
+                meeting.endedAt.map(Timestamp.text), meeting.folderID, meeting.templateID,
+                meeting.templateVersion, meeting.myPart, meeting.calendarEventID, meeting.seriesID,
+                meeting.status, meeting.audioPath, meeting.exportPath, meeting.exportHash,
+                meeting.askStaysClosed,
+            ])
+        if let guests {
+            try db.execute(sql: "DELETE FROM guests WHERE meeting_id = ?", arguments: [meeting.id])
+            for guest in guests {
+                try db.execute(
+                    sql: "INSERT INTO guests (meeting_id, name, email) VALUES (?, ?, ?)",
+                    arguments: [meeting.id, guest.name, guest.email])
             }
-            try SearchIndex.update(db, meetingID: meeting.id)
         }
+        try SearchIndex.update(db, meetingID: meeting.id)
     }
 
     /// Also deletes the audio and pictures. If that fails the meeting stays, so it can be tried again.
@@ -199,12 +205,59 @@ public final class SQLiteMeetingStore: MeetingStore {
         guard let files = try await pool.read({ try KeptFiles.fetch($0, meetingID: meetingID) }) else { return }
         try files.remove(from: folder)
         try await pool.write { db in
-            for table in ["guests", "segments", "questions", "notes", "screens"] {
+            // Attached videos go first, because they point at both the meeting and the video.
+            try db.execute(
+                sql: "DELETE FROM context_videos WHERE meeting_id = ? OR video_meeting_id = ?",
+                arguments: [meetingID, meetingID])
+            for table in ["videos", "guests", "segments", "questions", "notes", "screens"] {
                 try db.execute(sql: "DELETE FROM \(table) WHERE meeting_id = ?", arguments: [meetingID])
             }
             try db.execute(sql: "DELETE FROM meetings WHERE id = ?", arguments: [meetingID])
             try SearchIndex.update(db, meetingID: meetingID)
         }
+    }
+
+    // MARK: Videos
+
+    public func addVideo(_ video: Video, as meeting: Meeting, passages: [CaptionLine]) async throws {
+        try await pool.write { db in
+            guard try !Self.exists(db, "meetings", meeting.id) else { return }
+            try Self.save(db, meeting, guests: nil)
+            try db.execute(
+                sql: "INSERT INTO videos (meeting_id, video_id, url, channel, lang) VALUES (?, ?, ?, ?, ?)",
+                arguments: [meeting.id, video.videoID, video.url.absoluteString, video.channel, video.lang])
+            for passage in passages { _ = try Self.insert(db, HeardSegment(caption: passage), meeting.id) }
+            try SearchIndex.update(db, meetingID: meeting.id)
+        }
+    }
+
+    public func attachVideo(_ videoMeetingID: String, to meetingID: String) async throws {
+        try await pool.write { db in
+            guard try Self.exists(db, "videos", videoMeetingID) else { throw StoreError.notFound(videoMeetingID) }
+            guard try Self.exists(db, "meetings", meetingID), try !Self.exists(db, "videos", meetingID)
+            else { throw StoreError.notFound(meetingID) }
+            let attached = try String.fetchAll(
+                db, sql: "SELECT video_meeting_id FROM context_videos WHERE meeting_id = ?", arguments: [meetingID])
+            guard !attached.contains(videoMeetingID) else { return }
+            guard attached.count < ContextVideo.most else { throw StoreError.tooManyVideos }
+            try db.execute(
+                sql: "INSERT INTO context_videos (meeting_id, video_meeting_id) VALUES (?, ?)",
+                arguments: [meetingID, videoMeetingID])
+        }
+    }
+
+    public func detachVideo(_ videoMeetingID: String, from meetingID: String) async throws {
+        try await pool.write { db in
+            try db.execute(
+                sql: "DELETE FROM context_videos WHERE meeting_id = ? AND video_meeting_id = ?",
+                arguments: [meetingID, videoMeetingID])
+        }
+    }
+
+    private static func exists(_ db: Database, _ table: String, _ meetingID: String) throws -> Bool {
+        let column = table == "meetings" ? "id" : "meeting_id"
+        return try Bool.fetchOne(
+            db, sql: "SELECT EXISTS (SELECT 1 FROM \(table) WHERE \(column) = ?)", arguments: [meetingID]) ?? false
     }
 
     // MARK: Transcript
@@ -537,8 +590,10 @@ public final class SQLiteMeetingStore: MeetingStore {
 
     // MARK: Search and upkeep
 
-    public func search(_ text: String, folderID: String?, dates: Range<Date>?) async throws -> [SearchHit] {
-        try await pool.read { try SearchIndex.search($0, text, folderID: folderID, dates: dates) }
+    public func search(
+        _ text: String, folderID: String?, dates: Range<Date>?, kind: MeetingKind?
+    ) async throws -> [SearchHit] {
+        try await pool.read { try SearchIndex.search($0, text, folderID: folderID, dates: dates, kind: kind) }
     }
 
     public func markInterrupted() async throws -> [Meeting] {

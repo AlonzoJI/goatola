@@ -16,6 +16,10 @@ func heard(_ text: String, at ms: Int = 0, source: AudioSource = .mic) -> HeardS
     HeardSegment(source: source, startMs: ms, endMs: ms + 900, text: text, isFinal: true, rms: 0.05)
 }
 
+extension CaptionLine {
+    init(_ segment: Segment) { self.init(startMs: segment.startMs, endMs: segment.endMs, text: segment.text) }
+}
+
 func write(_ text: String, to url: URL) throws {
     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
     try Data(text.utf8).write(to: url)
@@ -28,8 +32,12 @@ extension SQLiteMeetingStore {
     @discardableResult
     func add(_ detail: MeetingDetail) async throws -> MeetingDetail {
         if let folder = detail.folder { try await saveFolder(folder) }
-        try await save(detail.meeting, guests: detail.guests)
-        for segment in detail.segments {
+        if let video = detail.video {
+            try await addVideo(video, as: detail.meeting, passages: detail.segments.map(CaptionLine.init))
+        } else {
+            try await save(detail.meeting, guests: detail.guests)
+        }
+        for segment in detail.segments where detail.video == nil {
             try await append(
                 HeardSegment(
                     source: segment.source, startMs: segment.startMs, endMs: segment.endMs, text: segment.text,

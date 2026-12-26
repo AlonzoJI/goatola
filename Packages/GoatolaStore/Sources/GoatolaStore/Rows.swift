@@ -93,6 +93,52 @@ extension Question {
     }
 }
 
+extension MeetingKind {
+    /// SQL that is true for a row of `meetings` of this kind.
+    var condition: String {
+        switch self {
+        case .meetings: "meetings.id NOT IN (SELECT meeting_id FROM videos)"
+        case .videos: "meetings.id IN (SELECT meeting_id FROM videos)"
+        }
+    }
+}
+
+extension Video {
+    init(row: Row) throws {
+        let videoID: String = row["video_id"]
+        self.init(
+            videoID: videoID, url: URL(string: row["url"]) ?? Self.link(to: videoID), channel: row["channel"],
+            lang: row["lang"])
+    }
+
+    static func fetch(_ db: Database, meetingID: String) throws -> Video? {
+        try Row.fetchOne(
+            db.cachedStatement(sql: "SELECT * FROM videos WHERE meeting_id = ?"), arguments: [meetingID]
+        ).map(Video.init(row:))
+    }
+}
+
+extension ContextVideo {
+    /// In the order they were attached.
+    static func fetch(_ db: Database, meetingID: String) throws -> [ContextVideo] {
+        try Row.fetchAll(
+            db,
+            sql: """
+                SELECT videos.*, meetings.title FROM context_videos
+                JOIN videos ON videos.meeting_id = context_videos.video_meeting_id
+                JOIN meetings ON meetings.id = videos.meeting_id
+                WHERE context_videos.meeting_id = ? ORDER BY context_videos.rowid
+                """,
+            arguments: [meetingID]
+        ).map { row in
+            let id: String = row["meeting_id"]
+            return ContextVideo(
+                meetingID: id, title: row["title"], video: try Video(row: row),
+                segments: try Segment.fetch(db, meetingID: id))
+        }
+    }
+}
+
 extension MeetingNotes {
     static func fetch(_ db: Database, meetingID: String) throws -> MeetingNotes? {
         try Row.fetchOne(db, sql: "SELECT * FROM notes WHERE meeting_id = ?", arguments: [meetingID]).map { row in

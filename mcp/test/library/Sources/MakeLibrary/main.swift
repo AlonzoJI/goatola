@@ -13,7 +13,11 @@ func heard(_ text: String, at ms: Int, source: AudioSource = .system) -> HeardSe
 
 func add(_ detail: MeetingDetail, to store: SQLiteMeetingStore) async throws {
     if let folder = detail.folder { try await store.saveFolder(folder) }
-    try await store.save(detail.meeting, guests: detail.guests)
+    if let video = detail.video {
+        try await store.addVideo(video, as: detail.meeting, passages: [])
+    } else {
+        try await store.save(detail.meeting, guests: detail.guests)
+    }
     try await store.replaceSegments(
         detail.segments.map {
             HeardSegment(

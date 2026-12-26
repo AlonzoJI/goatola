@@ -9,6 +9,7 @@ enum Schema {
     static let startingTemplates = "2 starting templates"
     static let answersInNotes = "3 answers in notes"
     static let askStaysClosed = "4 ask stays closed"
+    static let videos = "5 videos"
 
     static var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
@@ -20,8 +21,27 @@ enum Schema {
         migrator.registerMigration(askStaysClosed) { db in
             try db.execute(sql: "ALTER TABLE meetings ADD COLUMN ask_stays_closed INTEGER NOT NULL DEFAULT 0")
         }
+        migrator.registerMigration(videos) { db in
+            try db.execute(sql: videosSQL)
+            try StartingTemplates.insertVideoNotes(db)
+        }
         return migrator
     }
+
+    /// A video is a meeting with a row in `videos`. `context_videos` holds the ones attached to a meeting.
+    private static let videosSQL = """
+        CREATE TABLE videos (
+            meeting_id TEXT PRIMARY KEY REFERENCES meetings(id),
+            video_id TEXT NOT NULL UNIQUE,
+            url TEXT NOT NULL,
+            channel TEXT NOT NULL,
+            lang TEXT);
+        CREATE TABLE context_videos (
+            meeting_id TEXT NOT NULL REFERENCES meetings(id),
+            video_meeting_id TEXT NOT NULL REFERENCES videos(meeting_id),
+            PRIMARY KEY (meeting_id, video_meeting_id));
+        CREATE INDEX context_videos_by_video ON context_videos(video_meeting_id);
+        """
 
     /// The spec's schema. `AUTOINCREMENT` stops a new row from taking the ID of a deleted one,
     /// because notes and answers cite segments and screens by ID.
