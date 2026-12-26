@@ -29,7 +29,7 @@ struct FolderMenu: View {
                 .lineLimit(1)
         }
         .menuStyle(.button).menuIndicator(.hidden).fixedSize()
-        .help("Choose a folder for this meeting")
+        .help(Video.isVideo(meetingID: meetingID) ? "Choose a folder for this video" : "Choose a folder for this meeting")
         .accessibilityLabel(Text(verbatim: folder.map { "Folder, \($0.name)" } ?? "Add to a folder"))
         .task(id: folder) { folders = (try? await app.services.store.folders()) ?? [] }
         .alert("New folder", isPresented: $isNaming) {

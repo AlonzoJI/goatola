@@ -2,13 +2,16 @@ import GoatolaKit
 import GoatolaLook
 import SwiftUI
 
-/// Every meeting, with search across all of it and a link for each folder.
+/// Every meeting and video, with search across all of it and a link for each kind and folder.
 struct LibraryScreen: View {
     /// Set only to look at another day.
     var fixedNow: Date?
+    var adding = VideoAdding.shared
     @Environment(AppModel.self) private var app
     @State private var search = ""
     @State private var folderID: String?
+    /// Nil for both.
+    @State private var kind: MeetingKind?
     @State private var limit = Self.pageSize
     @State private var folders: [Folder] = []
     @State private var rows: [MeetingRow]?
@@ -24,27 +27,43 @@ struct LibraryScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                TwoToneHeadline(folderName ?? "Library.", detail: detail, style: .headline)
+                HStack(alignment: .top, spacing: 24) {
+                    TwoToneHeadline(folderName ?? "Library.", detail: detail, style: .headline)
+                    Spacer(minLength: 0)
+                    if !adding.isOpen {
+                        Button("Add a video") { adding.isOpen = true }
+                            .buttonStyle(.look(.quiet, size: .regular)).fixedSize()
+                    }
+                }
+                if adding.isOpen { AddVideoForm(adding: adding) }
                 VStack(alignment: .leading, spacing: 18) {
-                    searchField
+                    LibraryField(prompt: "Search titles, notes, transcripts and screens", text: $search, isFocused: isSearching)
+                        .focused($isSearching)
+                        .onExitCommand { search = "" }
+                    kindLinks
                     if !folders.isEmpty { folderLinks }
                 }
                 if words.isEmpty {
                     meetings
                 } else {
-                    LibrarySearch(words: words, folderID: folderID, now: fixedNow ?? .now)
+                    LibrarySearch(words: words, folderID: folderID, kind: kind, now: fixedNow ?? .now)
                 }
             }
             .padding(EdgeInsets(top: 34, leading: 56, bottom: 40, trailing: 56))
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .defaultFocus($isSearching, true)
+        // `defaultFocus` would take the cursor back from the form for adding a video.
+        .task {
+            // The field can't take the cursor until it is in the window.
+            try? await Task.sleep(for: .milliseconds(50))
+            if !adding.isOpen { isSearching = true }
+        }
         .background {
             Button("Search") { isSearching = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true)
         }
-        .task(id: MeetingFilter(folderID: folderID, limit: limit)) {
+        .task(id: filter) {
             do {
-                for try await new in app.services.store.watchMeetings(MeetingFilter(folderID: folderID, limit: limit)) {
+                for try await new in app.services.store.watchMeetings(filter) {
                     rows = new
                     hasFailed = false
                     if let latest = try? await app.services.store.folders() { folders = latest }
@@ -54,34 +73,31 @@ struct LibraryScreen: View {
         }
     }
 
+    private var filter: MeetingFilter { MeetingFilter(folderID: folderID, limit: limit, kind: kind) }
+
     private var detail: String? {
         guard let rows, !rows.isEmpty else { return nil }
-        if rows.count == limit { return "The newest \(limit) meetings." }
-        return rows.count == 1 ? "1 meeting." : "\(rows.count) meetings."
+        if rows.count == limit { return "The newest \(limit) \(LibraryWords.things(kind))." }
+        return LibraryWords.count(rows)
     }
 
-    private var searchField: some View {
-        TextField("Search", text: $search, prompt: Text(verbatim: ""))
-        .textFieldStyle(.plain).textStyle(.control).foregroundStyle(.look(.ink))
-        .background(alignment: .leading) {
-            if search.isEmpty {
-                Text("Search titles, notes, transcripts and screens").textStyle(.control).foregroundStyle(.look(.gray))
-                    .lineLimit(1).allowsHitTesting(false).accessibilityHidden(true)
-            }
+    private var kindLinks: some View {
+        HStack(spacing: 24) {
+            filterLink("All", isOn: kind == nil) { kind = nil }
+            filterLink("Meetings", isOn: kind == .meetings) { kind = .meetings }
+            filterLink("Videos", isOn: kind == .videos) { kind = .videos }
         }
-        .focused($isSearching)
-        .onExitCommand { search = "" }
-        .padding(.horizontal, 16).padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 8).fill(.look(.controlFill)))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.look(isSearching ? .ink : .controlBorder)))
-        .accessibilityLabel("Search every meeting")
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("What to show")
     }
 
     private var folderLinks: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 24) {
-                folderLink("All meetings", nil)
-                ForEach(folders) { folderLink($0.name, $0.id) }
+                filterLink("All folders", isOn: folderID == nil) { folderID = nil }
+                ForEach(folders) { folder in
+                    filterLink(folder.name, isOn: folderID == folder.id) { folderID = folder.id }
+                }
             }
             // Leaves room for the keyboard focus ring.
             .padding(4)
@@ -91,29 +107,29 @@ struct LibraryScreen: View {
         .accessibilityLabel("Folders")
     }
 
-    private func folderLink(_ name: String, _ id: String?) -> some View {
+    private func filterLink(_ name: String, isOn: Bool, choose: @escaping () -> Void) -> some View {
         Button {
-            guard folderID != id else { return }
-            folderID = id
+            guard !isOn else { return }
+            choose()
             limit = Self.pageSize
         } label: {
-            Text(verbatim: name).textStyle(.navigation).foregroundStyle(.look(folderID == id ? .ink : .gray))
+            Text(verbatim: name).textStyle(.navigation).foregroundStyle(.look(isOn ? .ink : .gray))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(folderID == id ? .isSelected : [])
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     @ViewBuilder private var meetings: some View {
         if hasFailed {
             Text(RecentMeetings.failure).textStyle(.body).foregroundStyle(.look(.gray))
         } else if let rows, rows.isEmpty {
-            Text(folderID == nil ? "Meetings you record show up here." : "This folder is empty.")
+            Text(LibraryWords.empty(kind, inFolder: folderID != nil))
                 .textStyle(.body).foregroundStyle(.look(.gray))
         } else if let rows {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(rows) { row in
-                    MeetingLine(row.withStatus, now: fixedNow ?? .now) { app.open(row.meeting) }.lineLimit(2)
+                    MeetingLine(row.withChannel, now: fixedNow ?? .now) { app.open(row.meeting) }.lineLimit(2)
                 }
                 if rows.count == limit {
                     Button("Show more") { limit += Self.pageSize }

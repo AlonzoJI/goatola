@@ -26,6 +26,7 @@ struct NoteSourcePane: View {
     let playback: Playback
     /// Playing during a recording would put this meeting into that one.
     let isRecording: Bool
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let source = block.map { NoteSource($0, in: detail) }
@@ -35,7 +36,9 @@ struct NoteSourcePane: View {
             }
             if let source {
                 if !source.segments.isEmpty { quote(source.segments) }
-                if let folder = detail.meeting.audioPath, let start = source.startMs {
+                if let video = detail.video, let start = source.startMs {
+                    watch(video, start)
+                } else if let folder = detail.meeting.audioPath, let start = source.startMs {
                     play(URL(filePath: folder, directoryHint: .isDirectory), start)
                 }
                 if let screen = source.screen { ScreenThen(screen: screen).id(screen.id) }
@@ -55,6 +58,20 @@ struct NoteSourcePane: View {
                     .accessibilityLabel(Text(verbatim: "\(segment.speaker(.onScreen)): \(segment.bestText)"))
             }
         }
+    }
+
+    /// Takes the place of Play, because a video has no audio on this Mac.
+    private func watch(_ video: Video, _ start: Int) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button("Watch from \(LookFormat.clock(start))") { openURL(video.url(atMs: start)) }
+                .buttonStyle(.look(.marigold, size: .regular))
+                .help("Opens YouTube in your browser")
+                .accessibilityHint("Opens YouTube in your browser")
+            if isRecording {
+                Text("Its sound will be in your recording.").textStyle(.detail).foregroundStyle(.look(.gray))
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private func play(_ folder: URL, _ start: Int) -> some View {

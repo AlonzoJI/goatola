@@ -19,6 +19,15 @@ final class NoteRewrites {
         failures[id] = nil
         defer { running[id] = nil }
         let store = app.services.store
+        // A video's rough notes can still be on their way to the library.
+        if Video.isVideo(meetingID: id), await !app.saveRoughDraft(id) {
+            failures[id] = "Your rough notes could not be saved, so the note was not rewritten. Check that this Mac has free space, then try again."
+            return
+        }
+        guard !model.isEmpty else {
+            failures[id] = "Choose a model for \(provider.displayName) in Settings, then try again."
+            return
+        }
         do {
             guard let detail = try await store.detail(id) else { throw StoreError.notFound(id) }
             guard RewriteRules.canRewrite(detail) else {
@@ -47,6 +56,16 @@ final class NoteRewrites {
     }
 
     func dismissFailure(_ id: String) { failures[id] = nil }
+}
+
+extension AppModel {
+    /// Returns true when everything typed about a video is in the library.
+    func saveRoughDraft(_ id: String) async -> Bool {
+        let draft = roughDraft(for: id)
+        // Typing can go on during a save.
+        while await !draft.saveNow() { if draft.couldNotSave { return false } }
+        return true
+    }
 }
 
 /// Picks the model and says what will be lost.
